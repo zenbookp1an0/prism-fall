@@ -224,6 +224,10 @@ export class Scene {
         return true
       }
       const elapsed=age-s.flight
+      if(s.note.type==='tap' && elapsed<.04){
+        const tail=elapsed/.04
+        line(mix(u,x,tail),mix(v,y,tail),x,y,tint+'a8')
+      }
       if(!s.hit) {
         s.hit=true
         this.burst(x,y,s,gun)

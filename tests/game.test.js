@@ -19,12 +19,18 @@ test('chart leaves enough room for each gesture, including release and finale',(
   assert.ok(plateStart>notes[finale-1].time)
   assert.ok(songDuration>notes.at(-1).time && songDuration<=60)
   assert.equal(chart.notes.length,108)
-  assert.equal(notes.length,67)
+  assert.equal(notes.length,75)
+  assert.equal(speed*chart.bpm,108)
   assert.equal(notes.filter(n=>n.type==='swipe').length,10)
   for(const n of notes)assert.ok(chart.notes.some(m=>Math.abs(m.time/speed-n.time)<.00001&&m.pitch===n.pitch))
   for(let i=1;i<notes.length;i++){
     const n=notes[i-1]
-    assert.ok(notes[i].time-n.time-(n.duration||0)>.55)
+    const gap=notes[i].time-n.time-(n.duration||0)
+    if(gap<.55){
+      assert.equal(n.type,'tap')
+      assert.equal(notes[i].type,'tap')
+      assert.ok(Math.abs(gap*speed-.25)<1e-6)
+    }
   }
 })
 
@@ -46,6 +52,26 @@ test('all gestures through the manual path clear the tower',()=>{
   assert.equal(g.cleared,24)
   assert.equal(g.tier,2)
   assert.equal(g.coins,288)
+})
+
+test('three quick taps resolve separately and a late miss cannot steal the next beat',()=>{
+  const g=round()
+  const i=notes.findIndex(n=>n.time*speed===15.5)
+  const [a,b,c]=notes.slice(i,i+3)
+  g.index=i
+  g.down(1,a.time)
+  g.down(1,a.time+.11)
+  assert.equal(g.index,i+1)
+  g.down(1,b.time)
+  g.down(1,c.time)
+  assert.equal(g.combo,3)
+  const late=round()
+  late.index=i
+  late.tick(b.time-.12)
+  late.down(1,b.time-.12)
+  assert.equal(late.counts.MISS,1)
+  assert.equal(late.counts.GREAT,1)
+  assert.equal(late.next,c)
 })
 
 test('a hold uses both ends and ignores other fingers',()=>{
@@ -150,6 +176,41 @@ test('cannon fire chips away during contact without farming combo or replaying p
   assert.equal(events.filter(e=>e.pulse).length,6)
   assert.equal(g.hits,3)
   assert.equal(g.combo,1)
+})
+
+test('contact feedback is immediate but extra presses earn no hits',()=>{
+  const events=[]
+  const g=new Round(0,false,e=>events.push(e))
+  const t=g.next.time
+  const point={x:135,y:padY}
+  g.down(1,t-.24,point)
+  assert.deepEqual(g.contact,{type:'tap',time:t-.24})
+  assert.equal(events.length,0)
+  g.down(1,t,point)
+  g.down(2,t+.055,point)
+  assert.equal(events.length,1)
+  assert.equal(events[0].time,t)
+  assert.equal(flightTime(events[0]),.033)
+  assert.equal(g.combo,1)
+  assert.equal(g.hits,1)
+})
+
+test('early and late holds start with one immediate pulse and keep the same release',()=>{
+  for(const offset of [-.17,0,.17]){
+    const events=[]
+    const g=new Round(0,false,e=>events.push(e))
+    g.index=notes.findIndex(n=>n.type==='hold')
+    const n=g.next,t=n.time+offset
+    g.down(1,t,{x:45,y:padY})
+    g.tick(t+.05)
+    assert.equal(events.length,1)
+    assert.equal(events[0].time,t)
+    g.up(1,n.time+n.duration)
+    assert.equal(events.filter(e=>e.pulse).length,6)
+    assert.equal(events.at(-1).result,offset?'GREAT':'PERFECT')
+    assert.equal(g.combo,1)
+    assert.equal(g.hits,3)
+  }
 })
 
 test('a missed shot never demolishes a floor or earns currency',()=>{

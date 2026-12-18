@@ -1,5 +1,5 @@
 import {clamp,letters} from './pixel.js'
-import {pads,padY,plateStart,plateX,perfect} from './game.js'
+import {pads,padY,plateStart,plateX,perfect,notes,rapid} from './game.js'
 import {ring} from './guns.js'
 
 const faces={
@@ -51,7 +51,9 @@ export function controls(p,g,t,fx) {
     const held=type==='hold' && g.hold
     const dt=g.next.time-t+(held?g.next.duration:0)
     const active=type===g.next.type && dt<=1.35
-    const pressed=fx?.note.type===type && fx.result!=='MISS' && t-fx.time<.13
+    const touch=g.contact?.type===type && t-g.contact.time<.075
+    const hit=fx?.note.type===type && fx.result!=='MISS' && t-fx.time<.08
+    const pressed=hit||touch||held
     const ready=active && dt<=perfect
     const z=y+(pressed?3:0)
     const c=ready?'#ffffff':glow
@@ -61,14 +63,21 @@ export function controls(p,g,t,fx) {
     face(39,30,y+3,active?shade:'#243051')
     face(39,30,z,active||pressed?c:'#445172')
     face(37,28,z,pressed?glow:active?shade:'#101730')
-    face(35,26,z,pressed?glow:'#070e2ece')
+    face(35,26,z,hit?glow:pressed?shade:'#070e2ece')
     if(active){
-      const span=Math.round(31*clamp((dt-perfect)/.89))
+      const prev=notes[g.index-1]
+      const start=held?g.hold.start:prev?prev.time+(prev.duration||0):0
+      const lead=Math.min(1,g.next.time+(held?g.next.duration:0)-start)
+      const span=Math.round(31*clamp((dt-perfect)/(lead-perfect)))
       box(x-31,z-27,32-span,3,c)
       box(x+span,z-27,32-span,3,c)
-      poly([x-6,z-39,x+6,z-39,x,z-33],c)
+      const count=rapid(g.index)?(rapid(g.index+1)?3:2):1
+      for(let j=0;j<count;j++){
+        const u=x+14*(j-(count-1)/2)
+        poly([u-6,z-39,u+6,z-39,u,z-33],c)
+      }
     }
-    const ink=pressed?'#09142a':c
+    const ink=hit?'#09142a':pressed?'#ffffff':c
     icon(p,type,x,z-7,ink)
     letters(p,held?'LIFT':name,x,z+12,pressed?ink:active?'#ffffff':'#c0c9ef',1,2)
     box(x-34,z+22,7,1,glow)

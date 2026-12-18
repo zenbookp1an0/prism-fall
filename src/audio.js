@@ -34,11 +34,13 @@ function play(b,at,volume,offset=0) {
   return s
 }
 
-export function effect(name,pitch,gain,wait=0) {
-  if(!ctx)return
+function sampleBuffer(name,pitch) {
   const sample=sound(name,pitch||'C3')
   if(!samples.has(sample))samples.set(sample,makeBuffer(sample))
-  play(samples.get(sample),ctx.currentTime+wait,gain)
+  return samples.get(sample)
+}
+export function effect(name,pitch,gain,wait=0) {
+  if(ctx)play(sampleBuffer(name,pitch),ctx.currentTime+wait,gain)
 }
 
 export function hitSound(e) {
@@ -51,7 +53,10 @@ export function stop() {
 }
 export function begin(offset=0,metronome=false) {
   stop()
-  if(ctx && !metronome)buffer??=makeBuffer(backing())
+  if(ctx && !metronome && !buffer){
+    buffer=makeBuffer(backing())
+    for(const name of ['glass','blast','boom','latch','flux'])sampleBuffer(name)
+  }
   origin=previous=ctx?.currentTime||0
   wall=lastChange=performance.now()
   base=offset

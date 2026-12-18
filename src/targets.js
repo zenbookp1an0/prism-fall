@@ -22,7 +22,7 @@ export function sight(cam,h,g,t) {
   const dest=target(cam,h,i)
   if(!n || n.type==='plate' || g.hold)return dest
   const prev=notes[i-1]
-  const start=Math.max(prev?prev.time+(prev.duration||0)+.075:0,n.time-1)
+  const start=Math.max(prev?prev.time+(prev.duration||0)+.045:0,n.time-1)
   const from=prev?target(cam,h,i-1):[172,254]
   const k=smooth((t-start)/(n.time-perfect-start))
   return [mix(from[0],dest[0],k),mix(from[1],dest[1],k)-Math.sin(k*Math.PI)*9]
@@ -126,7 +126,7 @@ export function targets(p,g,t,cam,h,hide,shots,look) {
     p.poly([x-6,y-23,x+6,y-23,x,y-16],'#060522')
     p.poly([x-5,y-23,x+5,y-23,x,y-18],c)
   }
-  const fired=shots.findLast(s=>s.note.type==='tap' && s.result!=='MISS' && t-s.time<.064)
+  const fired=shots.findLast(s=>s.note.type==='tap' && s.result!=='MISS' && t-s.time<.045)
   if(fired)crosshair(p,target(cam,h,fired.index),true)
   else if(g.next?.type==='tap' && g.next.time-t<=1.3)crosshair(p,look,g.next.time-t<=perfect)
 }

@@ -1,14 +1,15 @@
 import chart from './pathetique.json' with { type: 'json' }
 import {clamp} from './pixel.js'
 
-// Score times and camera keys stay in the original 120 BPM arrangement.
-// Schedule the full melody at the new tempo, but only ask for main beats.
+// Keep the backing track intact. Bring out short runs from the piano line
+// only where the player can keep the same finger on FIRE.
+const accents=new Set([15.75,16.75,23.75,27.75,31.75,35.75,40.75,41.75])
 export {chart}
 export const speed=108/chart.bpm
 export const songDuration=chart.duration/speed
 export const perfect=.09,great=.18
 export const notes=chart.notes.filter((n,i,all)=>{
-  if(n.type!=='tap')return true
+  if(n.type!=='tap' || accents.has(n.time))return true
   const prev=all[i-1]
   return n.time%.5===0 && !(prev?.type==='hold' && n.time-prev.time-prev.duration<.5)
 }).map((n,i,beats)=>{
@@ -16,6 +17,8 @@ export const notes=chart.notes.filter((n,i,all)=>{
   if(n.duration)note.duration=Math.min(n.duration,beats[i+1].time-n.time-.5)/speed
   return note
 })
+export const rapid=i=>notes[i+1]?.time-notes[i]?.time<2*great
+const midpoint=i=>(notes[i].time+notes[i+1].time)/2
 export const finale=notes.findIndex(n=>n.type==='plate')
 export const plateStart=notes[finale].time-1.65
 export const plateX=[78,116,154,192]
@@ -36,7 +39,7 @@ export function flightTime(e) {
     // Clear the roof before the next gunner can appear on this side.
     return Math.min(.47,notes[e.index+2].time-e.time-.12)
   }
-  return e.note.type==='plate'?.286:e.pulse?.033:.084
+  return e.note.type==='plate'?.286:.033
 }
 const reloads=notes.filter(n=>n.type==='swipe')
 const power=n=>n.type==='hold'?3:n.type==='swipe'?2:1
@@ -77,8 +80,11 @@ export class Round {
   bombard(t) {
     const n=this.next
     const steps=Math.round(n.duration*8*speed)
-    while(this.pulses<steps && t>=n.time+this.pulses*n.duration/steps){
-      const time=n.time+this.pulses++*n.duration/steps
+    // Fire on contact. Space the remaining pulses out to the written release.
+    const start=this.hold.start
+    const interval=(n.time+n.duration-start)/steps
+    while(this.pulses<steps && t>=start+this.pulses*interval){
+      const time=start+this.pulses++*interval
       const collapse=this.strike(2/steps,true)
       this.fire({note:n,index:this.index,time,pulse:this.pulses,collapse,cleared:this.cleared,combo:this.combo})
     }
@@ -86,11 +92,14 @@ export class Round {
 
   down(id,t,point) {
     const n=this.next
-    if(!n || this.hold || grade(t-n.time)==='MISS')return
-    if(point && padAt(point)!==n.type)return
+    if(!n)return
+    const type=point?padAt(point):n.type
+    if(type)this.contact={type,time:t}
+    if(this.hold || type!==n.type || grade(t-n.time)==='MISS')return
+    if(rapid(this.index-1) && t<=midpoint(this.index-1)+1e-6)return
     if(n.type==='tap')this.finish(grade(t-n.time),t)
     else if(n.type==='hold'){
-      this.hold={id,error:Math.abs(t-n.time)}
+      this.hold={id,start:t,error:Math.abs(t-n.time)}
       this.bombard(t)
     }
   }
@@ -126,7 +135,7 @@ export class Round {
       if(this.auto) {
         if(t<n.time)break
         if(n.type==='hold') {
-          this.hold??={id:-1,error:0}
+          this.hold??={id:-1,start:n.time,error:0}
           this.bombard(t)
           if(t<n.time+n.duration)break
         }
@@ -134,8 +143,13 @@ export class Round {
       } else if(this.plates) {
         if(t<this.plates.at+.4)break
         this.release(t)
-      } else if(t>n.time+(this.hold?n.duration:0)+great+1e-6) this.finish('MISS',t)
-      else break
+      } else {
+        // Split overlapping tap windows at the midpoint so a missed first
+        // shot never steals the following press.
+        const end=rapid(this.index)?midpoint(this.index):n.time+(this.hold?n.duration:0)+great
+        if(t<=end+1e-6)break
+        this.finish('MISS',t)
+      }
     }
   }
   finish(result,t,count=4,direction) {
