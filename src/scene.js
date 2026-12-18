@@ -1,7 +1,7 @@
 import {pen,clamp,smooth,logo,letters,jewel,ice,rose,random,mix} from './pixel.js'
 import {city,glassTower,camera,step} from './city.js'
 import {guns,weapon,weaponState,ring,flyingMagazine,electric} from './guns.js'
-import {chart,reloadPrompt,reloadTiming,flightTime,speed,songDuration} from './game.js'
+import {chart,reloadPrompt,reloadTiming,flightTime,speed,songDuration,great} from './game.js'
 import {target,targets,sight} from './targets.js'
 import {cabin} from './cabin.js'
 import {controls,reloadCue} from './controls.js'
@@ -314,10 +314,12 @@ export class Scene {
       letters(p,g.cleared+'/24 FLOORS',135,179,'#87ffff',1,2)
     }
     targets(p,g,t,cam,h,hide,this.shots,look)
-    if(cue)reloadCue(p,cue,hide)
-    else if(fx?.note.type==='swipe' && fx.result!=='MISS' && t-fx.time<.115){
-      const offset=(fx.time-fx.note.time)*fx.direction
-      reloadCue(p,{direction:fx.direction,offset,ready:fx.result!=='GREAT'},hide)
+    if(cue)reloadCue(p,cue,hide,reduced)
+    else if(fx?.note.type==='swipe' && t-fx.time<.23){
+      const direction=fx.note.direction
+      const offset=clamp(fx.time-fx.note.time,-great,great)*direction
+      const ready=fx.result==='PERFECT'||fx.result==='AUTO SAVE!'
+      reloadCue(p,{direction,offset,ready},hide,reduced,t-fx.time)
     }
     if(!hide){
       const accent=pose.type?'#ffcf6c':tint

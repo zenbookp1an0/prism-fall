@@ -1,4 +1,4 @@
-import {letters} from './pixel.js'
+import {letters,smooth} from './pixel.js'
 import {pads,padY,plateStart,plateX,rapid} from './game.js'
 import {ring} from './guns.js'
 
@@ -54,7 +54,40 @@ function swipeLabel(p,x,y,d,c){
   box(x+11,y+13,3,2,c)
 }
 
-export function reloadCue(p,{direction:d,offset,ready},hide) {
+export function reloadCue(p,cue,hide,reduced,closed=0) {
+  const {ctx,box,light}=p
+  const x=hide?234:225,y=hide?196:183
+  const boot=reduced?1:1+cue.direction*cue.offset
+  const dim=boot<.025 || (boot>.06 && boot<.105) || (boot>.145 && boot<.17)
+  ctx.save()
+  if(reduced)ctx.globalAlpha=1-smooth(closed/.12)
+  else if(closed>.03 && closed<.12){
+    // Collapse the whole display vertically before pulling in its ends.
+    ctx.translate(x,y)
+    ctx.scale(1,1-smooth((closed-.03)/.09))
+    ctx.translate(-x,-y)
+  }else if(boot<.19){
+    // Two uneven sputters before the neon settles. Keep the cue readable.
+    ctx.globalAlpha=dim?.32:1
+    if(!dim){
+      light(234,196,52,'#ff3fb386')
+      if(!hide)light(225,126,38,'#ff43bbcb')
+    }
+  }
+  if(closed<.12)drawRail(p,cue,hide,dim)
+  ctx.restore()
+  if(reduced || closed<=.077)return
+  const width=Math.round((hide?26:39)*(1-smooth((closed-.12)/.07)))
+  ctx.save()
+  ctx.globalAlpha=smooth((closed-.077)/.04)*(1-smooth((closed-.19)/.04))
+  light(x,y,18,'#ff2bbfe6')
+  box(x-width,y-2,width*2+1,5,'#ff3896a0')
+  box(x-width,y,width*2+1,1,'#fffaff')
+  p.star(x,y,2,'#ffd4fb')
+  ctx.restore()
+}
+
+function drawRail(p,{direction:d,offset,ready},hide,dim) {
   const {box,poly}=p,x=234,y=d<0?164:229
   const tip=y+Math.round(62*offset)
   const c=ready?'#ffffff':'#ff6cbb'
@@ -72,6 +105,7 @@ export function reloadCue(p,{direction:d,offset,ready},hide) {
     box(193,113,71,2,c)
     letters(p,'RELOAD',225,119,ready?'#530b40':c,2,2)
   }
+  if(dim)p.ctx.globalAlpha=.8
   box(x-21,y-6,43,13,ready?'#ff329fde':'#99326b88')
   box(x-25,y-1,51,3,'#ffffff')
   for(const side of [-1,1])box(x+side*25-2,y-5,5,11,'#ffffff')

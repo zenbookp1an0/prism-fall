@@ -99,31 +99,21 @@ function hand(p,x,y,turn,open,accent) {
   l(edge,10,0,14+2*a,2)
 }
 
-// Local origin at the grip's upper pin. The glove closes over the ribs,
-// with the fingertip and trigger sharing one moving point inside the guard.
+// The receiver pin anchors the grip. The wrist and palm sit on its far
+// side. Only the pads curling around the front strap reach the near face.
 export function triggerHand(p,[x,y],angle,press,accent) {
   const {point,fill:f,seam:l}=brush(p,x,y,angle,1)
-  arm(p,point(37,32),-1)
-  f(ink,4,6,20,1,32,6,44,18,45,30,37,43,17,43,3,32)
-  f(seal,8,7,21,4,34,11,43,21,39,35,32,40,16,40)
+  arm(p,point(33,33),-1)
+  f(ink,0,8,16,2,26,7,37,21,41,30,36,41,21,44,2,40,-8,23)
+  f(seal,1,10,17,5,24,8,35,22,39,30,34,39,17,41,4,36)
+  f(leather,12,9,23,9,31,17,36,26,32,33,21,34,14,27)
+  f('#29263f',19,16,29,16,35,24,26,20,33,30,27,33)
+  l(edge,25,14,33,23)
+  l('#615874',30,36,36,31)
 
-  // Bevelled grip, inset rubber and flared base.
-  f(ink,-10,-6,14,-7,17,7,14,14,26,41,29,43,29,48,5,49,3,44,4,41,-6,17)
-  f('#576b89',-8,-4,12,-5,13,6,10,12,24,42,6,43,-5,14)
-  f('#20273e',-4,0,9,-2,9,13,21,42,9,42,-2,13)
-  for(let i=0;i<6;i++)l('#485879',-1+i*2,17+i*4,10+i*2,15+i*4)
-  f('#405479',6,44,26,43,27,46,6,47)
-  l(accent,8,44,20,44)
+  // The index bends inside the guard, behind the grip and its front lip.
   f(ink,-30,-5,3,-6,3,16,-4,21,-25,21,-31,15)
   f('#17172e',-27,0,-3,0,-3,17,-24,17,-27,14)
-  f('#516184',-31,-3,-28,-3,-27,13,-23,17,-5,17,-5,20,-25,20,-30,15)
-  l('#b7cbea',-30,2,-29,13)
-  l('#a7b8d2',-28,14,-24,18)
-  l('#8799b7',-24,18,-9,18)
-  l(accent,-27,-4,-16,-4)
-
-  // The trigger pivots below the receiver. The index curls back towards
-  // the palm on a shot and stays flexed throughout sustained cannon fire.
   const tip=-20+9*press,bend=7-4*press
   f('#b3562a',-18,-3,-11,-3,tip+7,7,tip+6,13,tip+2,17,tip-1,16,tip+2,12,tip+2,7)
   f('#ffc544',-17,-2,-13,-2,tip+5,6,tip+5,12,tip+1,16,tip,15,tip+3,11,tip+3,7)
@@ -135,35 +125,43 @@ export function triggerHand(p,[x,y],angle,press,accent) {
   f(warm,tip-3,9,tip,7,-5,bend-2,1,7,-5,bend+2,tip+1,12,tip-3,12)
   l(sun,tip-2,9,tip+1,8)
   l(shadow,tip-3,12,tip,13)
-  l(shadow,-6,bend,-5,bend+3)
-  f(ink,1,4,18,3,22,13,12,16,2,14)
-  f(leather,3,6,16,5,15,12,4,12)
-  l(edge,3,7,10,6)
+  f('#516184',-31,-3,-28,-3,-27,13,-23,17,-5,17,-5,20,-25,20,-30,15)
+  l('#b7cbea',-30,2,-29,13)
+  l('#a7b8d2',-28,14,-24,18)
+  l('#8799b7',-24,18,-9,18)
+  l(accent,-27,-4,-16,-4)
 
-  // Three fingers around the front strap, thumb braced above the web.
+  // Bevels, inset rubber and the flared heel remain visible between fingers.
+  f(ink,-8,-5,14,-6,19,3,16,11,18,19,28,40,31,43,30,48,5,49,3,44,4,41,-6,17)
+  f('#506283',-6,-3,13,-4,15,4,13,11,16,20,26,41,6,43,-4,16)
+  f('#293753',-2,1,12,0,12,13,23,41,10,42,0,17)
+  f('#0e172d',1,11,10,9,11,17,21,39,10,40,3,23)
+  for(let i=0;i<5;i++)l('#415274',4+i*2,20+i*4,10+i*2,18+i*4)
+  l('#92a9c5',15,20,24,39)
+  l('#1b2642',-4,1,-3,15)
+  l('#b3ccdd',-5,1,-4,8)
+  f('#405479',5,44,28,42,28,46,6,47)
+  l(accent,8,44,21,43)
+  l('#889bb2',14,38,16,37)
+
+  // Shorten each fingertip towards the little finger and tuck the thumb
+  // under the receiver. The palm never crosses the textured grip panel.
   for(let i=0;i<3;i++){
-    const u=-6+i*3,v=20+i*8
-    f(ink,u,v+1,u+5,v-2,u+22,v-3,u+24,v+4,u+6,v+7,u,v+5)
-    f(skin,u+1,v+1,u+6,v-1,u+15,v-1,u+15,v+3,u+5,v+5,u+1,v+4)
-    l(warm,u+2,v+1,u+8,v)
-    l(sun,u+3,v+1,u+5,v)
-    f(leather,u+10,v-1,u+21,v-2,u+22,v+3,u+11,v+4)
-    l(edge,u+10,v,u+16,v-1)
+    const u=-9+i*3,v=21+i*7,w=13-i*2+press
+    l('#080d1f',u+4,v+5,u+w+2,v+3)
+    f(ink,u,v+1,u+4,v-2,u+w,v-2,u+w+2,v+2,u+w,v+5,u+3,v+6,u,v+4)
+    f(shadow,u+1,v+1,u+5,v-1,u+w-1,v-1,u+w+1,v+2,u+w-1,v+4,u+3,v+4)
+    f(skin,u+3,v,u+w-1,v-1,u+w,v+2,u+5,v+3,u+3,v+2)
+    l(warm,u+4,v,u+w-3,v)
+    l(shadow,u+4,v+2,u+5,v+3)
+    l(sun,u+w-3,v+1,u+w-2,v+1)
   }
-  f(ink,9,14,19,9,30,10,43,20,41,31,33,41,19,40,12,34,9,23)
-  f(seal,11,16,22,10,32,14,41,21,38,32,31,39,19,38,13,33)
-  f(leather,13,15,24,11,36,20,31,30,19,35,14,29)
-  f(edge,14,18,22,16,30,20,20,21,16,26)
-  l(accent,18,25,26,22)
-  l('#ac939a',18,26,23,24)
-  f('#141328',14,29,25,32,36,27,29,37,20,36)
-  l('#655876',19,34,28,35)
-  f(ink,-1,-8,6,-10,20,-3,30,7,31,15,22,19,13,11,10,4,-1,-1,-3,-5)
-  f(shadow,-1,-6,6,-8,18,-2,22,5,16,9,10,2,0,-2)
-  f(warm,0,-6,6,-8,17,-2,14,2,8,-1,1,-3)
-  l(sun,1,-6,5,-7)
-  f(leather,17,-1,26,5,29,13,23,16,14,7)
-  l(edge,18,0,15,6)
+  f(ink,-1,2,2,-2,11,-2,20,2,27,11,22,19,16,15,13,9,3,7)
+  f(shadow,1,2,4,-1,11,-1,18,3,15,8,4,6)
+  f(warm,2,2,4,0,10,0,15,3,14,5,5,4)
+  l(sun,4,1,8,1)
+  f(leather,17,3,24,9,24,14,20,15,14,8)
+  l(edge,17,4,15,7)
 }
 
 export function supportHand(p,front,mag,{progress,to,weight},grip,hide) {
