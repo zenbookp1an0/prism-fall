@@ -1,5 +1,5 @@
 import { Frequency } from 'tone'
-import { chart,notes,flightTime } from './game.js'
+import { chart,speed,songDuration,flightTime } from './game.js'
 import { random,clamp } from './pixel.js'
 
 export const rate=32000
@@ -73,10 +73,10 @@ export function layer(track,at,name,pitch,gain,duration=2) {
 }
 
 export function backing() {
-  const data=new Float32Array(rate*chart.duration)
-  const add=(...args)=>layer(data,...args)
+  const data=new Float32Array(Math.ceil(rate*songDuration))
+  const add=(at,...args)=>layer(data,at/speed,...args)
   for(let i=0;i<4;i++)add(.25+.5*i,'click',i===0?'G6':'C6',.22)
-  for(const n of notes) {
+  for(const n of chart.notes) {
     if(n.type==='plate')continue
     add(n.time,'piano',n.pitch,.255,n.duration?n.duration+.62:1.17)
     add(n.time+.375,'piano',n.pitch,.042)

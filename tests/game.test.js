@@ -1,15 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {chart,grade,rank,Round,notes,finale,plateStart,flickDirection,flightTime} from '../src/game.js'
+import {chart,grade,rank,Round,notes,finale,plateStart,flickDirection,flightTime,padY,padAt,songDuration,speed} from '../src/game.js'
 
 const round=(charges=0)=>new Round(charges,false,()=>{})
 
 test('inclusive judgement edges and grade thresholds',()=>{
   for(const sign of [-1,1]){
-    assert.equal(grade(sign*.050),'PERFECT')
-    assert.equal(grade(sign*.051),'GREAT')
-    assert.equal(grade(sign*.105),'GREAT')
-    assert.equal(grade(sign*.106),'MISS')
+    assert.equal(grade(sign*.090),'PERFECT')
+    assert.equal(grade(sign*.091),'GREAT')
+    assert.equal(grade(sign*.18),'GREAT')
+    assert.equal(grade(sign*.181),'MISS')
   }
   assert.deepEqual([100,96,90,80,65,64].map(rank),['SSS','SS','S','A','B','C'])
 })
@@ -17,10 +17,14 @@ test('inclusive judgement edges and grade thresholds',()=>{
 test('chart leaves enough room for each gesture, including release and finale',()=>{
   assert.equal(notes.length-finale,4)
   assert.ok(plateStart>notes[finale-1].time)
-  assert.ok(chart.duration>notes.at(-1).time)
+  assert.ok(songDuration>notes.at(-1).time && songDuration<=60)
+  assert.equal(chart.notes.length,108)
+  assert.equal(notes.length,67)
+  assert.equal(notes.filter(n=>n.type==='swipe').length,10)
+  for(const n of notes)assert.ok(chart.notes.some(m=>Math.abs(m.time/speed-n.time)<.00001&&m.pitch===n.pitch))
   for(let i=1;i<notes.length;i++){
     const n=notes[i-1]
-    assert.ok(notes[i].time-n.time-(n.duration||0)>.21)
+    assert.ok(notes[i].time-n.time-(n.duration||0)>.55)
   }
 })
 
@@ -48,7 +52,7 @@ test('a hold uses both ends and ignores other fingers',()=>{
   const g=round()
   g.index=notes.findIndex(n=>n.type==='hold')
   const n=g.next
-  g.down('A',n.time-.08)
+  g.down('A',n.time-.13)
   g.up('B',n.time)
   assert.equal(g.hold.id,'A')
   g.up('A',n.time+n.duration)
@@ -61,11 +65,11 @@ test('a hold uses both ends and ignores other fingers',()=>{
 
 test('shield spends at most two charges without disguising lost accuracy',()=>{
   const g=round(2)
-  g.tick(notes[1].time+.14)
+  g.tick(notes[1].time+.19)
   assert.equal(g.combo,2)
   assert.equal(g.charges,0)
   assert.equal(g.accuracy,70)
-  g.tick(notes[2].time+.14)
+  g.tick(notes[2].time+.19)
   assert.equal(g.counts.MISS,1)
   assert.equal(g.combo,0)
   assert.equal(g.best,2)
@@ -81,24 +85,27 @@ test('partial swipe plays only crossed plates, full next swipe clears one floor'
   g.swipe(g.next.time)
   assert.equal(g.cleared,1)
 })
-test('taps need both the visible target and the correct beat',()=>{
-  const g=round()
-  const t=g.next.time
-  const aim=[110,166,.85]
-  g.down(1,t,{x:87,y:228},aim)
-  g.down(1,t-.11,{x:110,y:166},aim)
+test('the three controls are level with fixed touch boundaries',()=>{
+  for(const y of [padY-36,padY,padY+36]){
+    assert.deepEqual([45,135,225].map(x=>padAt({x,y})),['hold','tap','swipe'])
+  }
+  for(const y of [200,350,475])assert.equal(padAt({x:135,y}),null)
+  const g=round(),t=g.next.time
+  for(const x of [45,225])g.down(1,t,{x,y:padY})
+  g.down(1,t,{x:110,y:166})
+  g.down(1,t-.20,{x:135,y:padY})
   assert.equal(g.index,0)
-  g.down(1,t,{x:110,y:182},aim)
+  g.down(1,t,{x:135,y:padY})
   assert.equal(g.index,1)
   assert.equal(g.counts.PERFECT,1)
 })
 
-test('a vertical swipe must start on the gun, and its direction reaches the animation',()=>{
-  const mag=[175,399]
-  const start={x:167,y:385}
-  assert.equal(flickDirection({x:113,y:170},start,mag),0)
-  assert.equal(flickDirection(start,{x:223,y:385},mag),0)
-  assert.equal(flickDirection(start,{x:168,y:393},mag),0)
+test('only a vertical flick on the right pad throws a magazine',()=>{
+  const start={x:225,y:padY}
+  assert.equal(flickDirection({x:113,y:170},start),0)
+  assert.equal(flickDirection({x:135,y:padY},{x:135,y:360}),0)
+  assert.equal(flickDirection(start,{x:169,y:padY}),0)
+  assert.equal(flickDirection(start,{x:225,y:padY+7}),0)
   for(const sign of [-1,1]){
     const events=[]
     const g=new Round(0,false,e=>events.push(e))
@@ -106,7 +113,7 @@ test('a vertical swipe must start on the gun, and its direction reaches the anim
     const t=g.next.time
     g.swipe(t,1,0,0,0)
     assert.equal(events.length,0)
-    const direction=flickDirection(start,{x:170,y:385+sign*22},mag)
+    const direction=flickDirection(start,{x:230,y:padY+sign*22})
     g.swipe(t,1,0,0,direction)
     assert.equal(events[0].direction,sign)
     assert.equal(flightTime(events[0]),sign===1?.62:.47)
@@ -131,10 +138,9 @@ test('cannon fire chips away during contact without farming combo or replaying p
   const g=new Round(0,false,e=>events.push(e))
   g.index=notes.findIndex(n=>n.type==='hold')
   const n=g.next
-  const aim=[135,199]
-  g.down(1,n.time,{x:0,y:400},aim)
+  g.down(1,n.time,{x:135,y:padY})
   assert.equal(g.hold,null)
-  g.down(1,n.time,{x:135,y:199},aim)
+  g.down(1,n.time,{x:45,y:padY})
   g.tick(n.time+.45)
   g.tick(n.time+.45)
   assert.equal(events.length,4)
@@ -148,9 +154,9 @@ test('cannon fire chips away during contact without farming combo or replaying p
 
 test('a missed shot never demolishes a floor or earns currency',()=>{
   const g=round()
-  for(let i=0;i<6;i++)g.down(1,g.next.time)
+  for(let i=0;i<3;i++)g.down(1,g.next.time)
   const before=[g.cleared,g.coins]
-  g.tick(g.next.time+.16)
+  g.tick(g.next.time+.2)
   assert.deepEqual([g.cleared,g.coins],before)
 })
 

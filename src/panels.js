@@ -42,12 +42,12 @@ export function settings(s) {
 }
 
 const rules=`<div class="rules">
-  <div style="--c:#ff6575"><i>＋</i><b>点射</b>准星变红，点枪手　F / J</div>
-  <div style="--c:#ffc343"><i>Ⅱ</i><b>长按</b>合圈按住楼顶，再合圈松开</div>
-  <div style="--c:#ff6cc7"><i>↕</i><b>换弹</b>↑ 砸楼顶枪手　↓ 炸楼底</div></div>`
+  <div style="--c:#ffc343"><i>Ⅱ</i><b>左</b>HOLD　合圈按住，再合圈松开</div>
+  <div style="--c:#55edff"><i>＋</i><b>中</b>FIRE　准星变红，点一下</div>
+  <div style="--c:#ff6cc7"><i>↕</i><b>右</b>FLICK　上划砸敌，下划炸楼底</div></div>`
 export function guide() {
-  return panel(title('直升机突袭')+`<p>跟着准星点射。粉色箭头收紧时，<br>从枪身上划或下划，甩出爆破弹匣。</p>`+rules+
-    `<p>终奏时等白线合拢，横扫楼顶四块玻璃。</p>`+primary('play','进入演奏'))
+  return panel(title('三键作战')+`<p>自动瞄准楼顶，手指留在底部。<br>看亮起的按键，边框变白时出手。</p>`+rules+
+    `<p>终奏时等白线合拢，横扫底部四块玻璃。</p>`+primary('play','进入演奏'))
 }
 export function paused(auto,s,hide) {
   return panel('<h2>'+(auto?'演示暂停':'演奏暂停')+'</h2>'+rules+

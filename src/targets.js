@@ -1,5 +1,5 @@
 import {letters,clamp,ice,rose,jewel,mix,smooth} from './pixel.js'
-import {notes,plateStart,plateX} from './game.js'
+import {notes,plateStart,plateX,perfect,great,speed} from './game.js'
 import {ring} from './guns.js'
 import {guard} from './guards.js'
 import {orbit,roofWidth} from './city.js'
@@ -10,7 +10,7 @@ const gold=['#fff6cb','#ffcb4d','#dd6b1d']
 export function target(cam,h,index) {
   const n=notes[index]
   if(n?.type!=='tap' && n?.type!=='swipe')return cam.project(0,0,h).slice(0,2)
-  const w=roofWidth(h),a=orbit(n.time)
+  const w=roofWidth(h),a=orbit(n.time*speed)
   const side=(index%2?1:-1)*w*.78, near=w*.38
   const [x,y,depth]=cam.project(side*Math.cos(a)+near*Math.sin(a),near*Math.cos(a)-side*Math.sin(a),h)
   const scale=clamp(106/depth,.64,1.02)*(1-.23*smooth((cam.tilt-.5)/.67))
@@ -22,9 +22,9 @@ export function sight(cam,h,g,t) {
   const dest=target(cam,h,i)
   if(!n || n.type==='plate' || g.hold)return dest
   const prev=notes[i-1]
-  const start=Math.max(prev?prev.time+(prev.duration||0)+.06:0,n.time-.72)
+  const start=Math.max(prev?prev.time+(prev.duration||0)+.075:0,n.time-1)
   const from=prev?target(cam,h,i-1):[172,254]
-  const k=smooth((t-start)/(n.time-.05-start))
+  const k=smooth((t-start)/(n.time-perfect-start))
   return [mix(from[0],dest[0],k),mix(from[1],dest[1],k)-Math.sin(k*Math.PI)*9]
 }
 function label(p,s,x,y,c) {
@@ -50,8 +50,8 @@ function crosshair(p,[x,y],locked) {
 }
 
 function core(p,[x,y],remain,holding,hide) {
-  const c=remain<=.05?'#fffde5':'#ffc431'
-  const r=17+Math.round(clamp((remain-.05)/.81)*25)
+  const c=remain<=perfect?'#fffde5':'#ffc431'
+  const r=16+Math.round(clamp((remain-perfect)/1.05)*26)
   for(const a of [16,r]){
     ring(p,x,y,a+1,'#120d25')
     ring(p,x,y,a,c)
@@ -67,17 +67,13 @@ function core(p,[x,y],remain,holding,hide) {
   }
 }
 function reloadCue(p,[x,y],wait,hide) {
-  const c=wait<=.065?'#ffffff':'#ff55af'
-  p.light(x,y,35,'#ff22857d')
+  const c=wait<=perfect?'#ffffff':'#ff72ca'
+  const a=7+Math.round(14*clamp((wait-perfect)/.9))
   for(const d of [-1,1]){
-    const v=y+d*(20+18*clamp(wait/.6))
-    for(let k=0;k<2;k++){
-      const a=v+d*k*7
-      p.poly([x-11,a,x,a+7*d,x+11,a,x+11,a-4*d,x,a+3*d,x-11,a-4*d],k?c:'#ff429d')
-    }
-    p.box(x+d*17-1,y-12,3,24,c)
+    const v=y-41+d*a
+    p.poly([x-8,v,x,v+5*d,x+8,v,x+8,v-3*d,x,v+2*d,x-8,v-3*d],c)
   }
-  if(!hide)label(p,'FLICK',x-39,y-3,c)
+  if(!hide)label(p,'FLICK',x,y-44,c)
 }
 
 function finale(p,g,t,y,hide) {
@@ -87,7 +83,7 @@ function finale(p,g,t,y,hide) {
   const smashed=elapsed<.44 && notes[g.index-1].type==='plate'
   const mask=smashed?g.lastMask:g.plates?.mask||0
   const wait=n?n.time-t:0
-  const r=clamp(wait/1.45)*31
+  const r=clamp((wait-perfect)/1.56)*31
   for(const [i,x] of plateX.entries()){
     if(mask & (1<<i)){
       const k=clamp(elapsed/.41)
@@ -102,21 +98,21 @@ function finale(p,g,t,y,hide) {
     p.poly([x-7,y-7,x,y-7,x+8,y,x,y+7,x-7,y+7,x,y],'#ffffff')
     p.box(x-15,y-17-r,30,2,l)
     p.box(x-15,y+15+r,30,2,l)
-    if(Math.abs(wait)<.105)p.light(x,y,26,'#ffffffca')
+    if(Math.abs(wait)<great)p.light(x,y,26,'#ffffffca')
   }
   if(!hide&&n&&!smashed)label(p,'SWEEP',135,y-65,'#fffff1')
 }
 
-export function targets(p,g,t,cam,h,hide,shots,look,mag) {
+export function targets(p,g,t,cam,h,hide,shots,look) {
   if(t>=plateStart)return finale(p,g,t,cam.project(0,0,h)[1],hide)
   for(let i=g.index+1;i>=g.index;i--){
     const n=notes[i]
-    if(!n || n.time-t>1.05 || n.type==='plate')continue
+    if(!n || n.time-t>1.3 || n.type==='plate')continue
     const pos=target(cam,h,i),[x,y]=pos
     const active=i===g.index,holding=active&&g.hold
     const wait=n.time-t+(holding?n.duration:0)
     const swipe=n.type==='swipe'
-    if(swipe && (active||wait<.58))reloadCue(p,mag,wait,hide)
+    if(swipe && active)reloadCue(p,pos,wait,hide)
     if(n.type==='hold'){
       if(active)core(p,pos,wait,holding,hide)
       else if(wait<.62)label(p,'II',x,y-46,gold[1])
@@ -124,13 +120,13 @@ export function targets(p,g,t,cam,h,hide,shots,look,mag) {
     }
     const old=shots.findLast(s=>s.index===i-2 && (s.note.type==='tap'||s.mag&&!s.base))
     const age=old?t-old.time-old.flight:1
-    const rise=active?1:clamp(Math.min(age-.06,1.05-wait)/.115)
+    const rise=active?1:clamp(Math.min(age-.06,1.3-wait)/.17)
     if(age>=0 && rise>0)guard(p,pos,clamp((.38-wait)/.23),0,rise)
-    const c=swipe?'#ff59bc':active?(wait<=.05?'#ff3149':'#ffdf92'):'#68dffc'
+    const c=swipe?'#ff59bc':active?(wait<=perfect?'#ff3149':'#ffdf92'):'#68dffc'
     p.poly([x-6,y-23,x+6,y-23,x,y-16],'#060522')
     p.poly([x-5,y-23,x+5,y-23,x,y-18],c)
   }
   const fired=shots.findLast(s=>s.note.type==='tap' && s.result!=='MISS' && t-s.time<.064)
   if(fired)crosshair(p,target(cam,h,fired.index),true)
-  else if(g.next?.type==='tap' && g.next.time-t<=1.05)crosshair(p,look,g.next.time-t<=.05)
+  else if(g.next?.type==='tap' && g.next.time-t<=1.3)crosshair(p,look,g.next.time-t<=perfect)
 }

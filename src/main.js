@@ -4,7 +4,7 @@ import {scenery} from './city.js'
 import {clamp} from './pixel.js'
 import {guns} from './guns.js'
 import {Scene} from './scene.js'
-import {Round,chart,loadSave,saveGame,flickDirection} from './game.js'
+import {Round,songDuration,loadSave,saveGame,flickDirection,padAt} from './game.js'
 import {home} from './ui.js'
 import {hud,shop,settings,guide,paused,results} from './panels.js'
 import {enable,effect,begin,clock,hitSound,stop} from './audio.js'
@@ -30,7 +30,7 @@ function show(screen,message='') {
 function enter(auto) {
   enable(save.mute)
   if(!auto) {
-    save.heliTaught=true
+    save.deckTaught=true
     saveGame(save)
   }
   game=new Round(auto?0:save.shield,auto,e=>{
@@ -92,7 +92,7 @@ function tapBeat() {
 function action(act) {
   if(act==='back')return back()
   if(act==='play'||act==='demo'||act==='start'){
-    if(act==='start'&&!save.heliTaught)return show('guide')
+    if(act==='start'&&!save.deckTaught)return show('guide')
     return enter(act==='demo')
   }
   if(act==='sound'){
@@ -174,9 +174,8 @@ canvas.onpointerdown=e=>{
   }
   if(game.auto)return
   canvas.setPointerCapture(e.pointerId)
-  a.mag=scene.mag
   pointers.set(e.pointerId,a)
-  input(t=>game.down(e.pointerId,t,a,scene.aim))
+  input(t=>game.down(e.pointerId,t,a))
 }
 canvas.onpointermove=e=>{
   const a=pointers.get(e.pointerId)
@@ -184,11 +183,11 @@ canvas.onpointermove=e=>{
   const b=point(e)
   const dx=b.x-a.x, dy=b.y-a.y
   if(!a.swiped && Math.hypot(dx,dy)<9)return
-  if(game.next?.type==='plate' && (Math.abs(dx)<Math.abs(dy)||Math.abs(a.y-scene.aim[1])>36))return
+  if(game.next?.type==='plate' && (Math.abs(dx)<Math.abs(dy)||(!padAt(a)&&Math.abs(a.y-scene.aim[1])>36)))return
   input(t=>{
     if(a.swiped && game.plates?.id!==e.pointerId)return
     const index=game.index
-    game.swipe(t,e.pointerId,a.x,b.x,flickDirection(a,b,a.mag))
+    game.swipe(t,e.pointerId,a.x,b.x,flickDirection(a,b))
     a.swiped=game.index!==index||!!game.plates
   })
 }
@@ -225,7 +224,7 @@ function frame(now) {
     const t=time()
     game.tick(t)
     scene.play(game,t,save.gun,hide,motion.matches)
-    if(t>=chart.duration) {
+    if(t>=songDuration) {
       stop()
       bank()
       show('results')

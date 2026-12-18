@@ -19,8 +19,9 @@ export function camera(time,h,shots,reduced=false) {
     yaw=orbit(time)
     tilt=mix(tilt,Math.max(.32,tilt),fly)
     const bob=reduced?0:3.1*sin(time*2.6)+.65*sin(time*11)
-    y=mix(301,210,fly)+smooth((tilt-.63)/.6)*12+bob
-    dist=mix(dist*.79,Math.min(dist*.88,115+Math.max(0,roofWidth(h)-13)*1.8),fly)
+    y=mix(301,202,fly)+smooth((tilt-.63)/.6)*20+bob
+    const clearance=18*smooth((h-70)/80)
+    dist=mix(dist*.79,Math.min(dist*.88,115+Math.max(0,roofWidth(h)-13)*1.8)+clearance,fly)
     focus=mix(85,h-Math.min(10,h*.18)*(1-smooth(tilt)),fly)
   }
   const C=cos(yaw), S=sin(yaw), V=cos(tilt), U=sin(tilt), focal=257

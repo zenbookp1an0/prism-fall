@@ -287,7 +287,7 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     pitch=Math.atan2(dy,Math.hypot(225,dx))+kick*.07+swing*(up?.36:.13)
     Z=212+type*28+view.tilt*14-kick*9+lock*6
     X=(55+dx*.37+shift*4*sin(t*2.6)+7*swing)*Z/225
-    Y=(164-type*13+shift*3*cos(t*2.6)+kick*6-(up?30:21)*swing)*Z/225
+    Y=((view.hide?164:137)-type*13+shift*3*cos(t*2.6)+kick*6-(up?30:21)*swing)*Z/225
   }
   function project(x,y,z) {
     const d=z*cos(pitch)+y*sin(pitch)
@@ -298,7 +298,6 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
   const muzzle=project(0,0,type?98:120)
   const body=project(0,0,15)
   const neon=type?'#ffc151':guns[skin].colors[1]
-  const magPoint=project(-32*sin(roll),32*cos(roll),18)
   const release=up?.4:.25
   const pull=up?0:23*smooth((k-.115)/.135)
   const seat=smooth((k-release)/(up?.24:.48))
@@ -369,7 +368,7 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     p.star(x,y,k,'#fffedd')
     p.light(x,y,28,'#fff3b8cc')
   }
-  return {muzzle,magPoint,port}
+  return {muzzle,port}
 }
 
 export function flyingMagazine(p,skin,x,y,u) {
