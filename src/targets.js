@@ -32,21 +32,20 @@ function label(p,s,x,y,c) {
   p.box(x-w/2,y-2,w,11,'#040723eb')
   letters(p,s,x,y,c)
 }
-function crosshair(p,[x,y],locked) {
-  const c=locked?'#ff263d':'#ecffff'
-  if(locked)p.light(x,y,17,'#ff133fdb')
-  for(const d of [-1,1]){
-    p.box(x+(d<0?-16:6),y-1,11,3,'#060822')
-    p.box(x-1,y+(d<0?-16:6),3,11,'#060822')
-    p.line(x+d*7,y,x+d*15,y,c)
-    p.line(x,y+d*7,x,y+d*15,c)
-    if(locked)for(const f of [-1,1]){
-      p.box(x+10*d-2,y+11*f-1,5,2,c)
-      p.box(x+11*d-1,y+10*f-2,2,5,c)
+// Anchor the cue to the active visor while the weapon is still travelling.
+function lockFrame(p,[x,y],wait,locked) {
+  const r=locked?13:16+Math.round(8*clamp((wait-perfect)/.32))
+  const ink='#060718',red='#ff2438',white='#fffffa'
+  for(const dx of [-1,1])for(const dy of [-1,1]){
+    const u=x+dx*r,v=y+dy*r
+    for(const [s,c] of [[3,ink],[2,white],[1,locked?red:white]]){
+      p.box(u-s-(dx>0?9:0),v-s,10+2*s,1+2*s,c)
+      p.box(u-s,v-s-(dy>0?9:0),1+2*s,10+2*s,c)
     }
   }
-  p.box(x-1,y-1,3,3,locked?'#ff1936':'#59f6ff')
-  p.box(x,y,1,1,'#fff9cc')
+  if(locked)for(const [d,c] of [[6,ink],[5,red],[2,white]]){
+    p.poly([x,y-d,x+d,y,x,y+d,x-d,y],c)
+  }
 }
 
 function core(p,[x,y],remain,holding,hide) {
@@ -94,7 +93,7 @@ function finale(p,g,t,y,hide) {
   if(!hide&&n&&!smashed)label(p,'SWEEP',135,y-65,'#fffff1')
 }
 
-export function targets(p,g,t,cam,h,hide,shots,look) {
+export function targets(p,g,t,cam,h,hide,shots) {
   if(t>=plateStart)return finale(p,g,t,cam.project(0,0,h)[1],hide)
   const reloading=g.next?.type==='swipe' || shots.some(s=>s.mag && t-s.time<s.seated)
   for(let i=g.index+1;i>=g.index;i--){
@@ -111,14 +110,9 @@ export function targets(p,g,t,cam,h,hide,shots,look) {
     const old=shots.findLast(s=>s.index===i-2 && (s.note.type==='tap'||s.mag&&!s.base))
     const age=old?t-old.time-old.flight:1
     const rise=active?1:clamp(Math.min(age-.06,1.3-wait)/.17)
+    const focus=active && n.type==='tap' && !reloading
+    if(focus)p.light(x,y,42,'#060a21e6')
     if(age>=0 && rise>0)guard(p,pos,clamp((.38-wait)/.23),0,rise)
-    if(reloading || n.type==='swipe')continue
-    const c=active?(wait<=perfect?'#ff3149':'#ffdf92'):'#68dffc'
-    p.poly([x-6,y-23,x+6,y-23,x,y-16],'#060522')
-    p.poly([x-5,y-23,x+5,y-23,x,y-18],c)
+    if(focus)lockFrame(p,pos,wait,g.approach(t)===1)
   }
-  if(reloading)return
-  const fired=shots.findLast(s=>s.note.type==='tap' && s.result!=='MISS' && t-s.time<.045)
-  if(fired)crosshair(p,target(cam,h,fired.index),true)
-  else if(g.next?.type==='tap' && g.next.time-t<=1.3)crosshair(p,look,g.next.time-t<=perfect)
 }

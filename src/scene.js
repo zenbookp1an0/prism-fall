@@ -166,6 +166,12 @@ export class Scene {
     city(p,cam,t)
     glassTower(p,cam,t,this.levels,sink===1?0:sink*step,charge,tier,g.damage,this.wall)
     ctx.restore()
+    // Quiet the city and tower before drawing the weapons, targets and HUD.
+    ctx.save()
+    ctx.globalCompositeOperation='saturation'
+    box(0,0,270,480,'rgba(119,119,119,.19)')
+    ctx.restore()
+    box(0,0,270,480,'#07102915')
     const tint=guns[gun].colors[1]
     const pose=weaponState(t,this.reload)
     cabin(p,t,cam.tilt,reduced)
@@ -266,7 +272,7 @@ export class Scene {
         ring(p,x,y,r*.84,'#ffffff',.63)
         ctx.globalAlpha=1
       }
-      if(!s.pulse && elapsed<.33) {
+      if(!s.pulse && elapsed<(s.note.type==='tap'?.18:.33)) {
         const c=s.note.pitch.replace('b','♭')
         const px=clamp(x+(x>135 && !cue?45:-45),32,238), py=y-23-elapsed*65
         letters(p,c,px,py+1,'#111537',2)
@@ -313,7 +319,7 @@ export class Scene {
       letters(p,msg,135,149,'#e3ffff',3,3,.6)
       letters(p,g.cleared+'/24 FLOORS',135,179,'#87ffff',1,2)
     }
-    targets(p,g,t,cam,h,hide,this.shots,look)
+    targets(p,g,t,cam,h,hide,this.shots)
     if(cue)reloadCue(p,cue,hide,reduced)
     else if(fx?.note.type==='swipe' && t-fx.time<.23){
       const direction=fx.note.direction
