@@ -1,7 +1,7 @@
-import {pen,clamp,logo,letters,jewel,ice,rose,random,mix} from './pixel.js'
+import {pen,clamp,smooth,logo,letters,jewel,ice,rose,random,mix} from './pixel.js'
 import {city,glassTower,camera,step} from './city.js'
 import {guns,weapon,weaponState,ring,flyingMagazine,electric} from './guns.js'
-import {chart,reloadTiming,flightTime,speed,songDuration} from './game.js'
+import {chart,reloadPrompt,reloadTiming,flightTime,speed,songDuration} from './game.js'
 import {target,targets,sight} from './targets.js'
 import {cabin} from './cabin.js'
 import {controls,reloadCue} from './controls.js'
@@ -170,10 +170,13 @@ export class Scene {
     const pose=weaponState(t,this.reload)
     cabin(p,t,cam.tilt,reduced)
     const load=t-this.reload.time
+    const cue=reloadPrompt(g.next,t)
     const pending=g.next?.type==='swipe' && g.next.time-t<=1.35
     const prep=pending?g.approach(t):0
+    const age=fx?.note.type==='tap' && fx.result!=='MISS'?t-fx.time:1
+    const press=g.hold?1:smooth(age/.037)*(1-smooth((age-.085)/.115))
     const {muzzle,port}=weapon(p,gun,t,barrel,reduced?kick*.3:kick,load,charge,pose,
-      {reduced,hide,tilt:cam.tilt,prep,reload:this.reload})
+      {reduced,hide,press,tilt:cam.tilt,prep,reload:this.reload})
     if(g.hold) {
       const [x,y]=this.aim,[u,v]=muzzle
       for(let j=-2;j<=2;j++)line(u+j,v,x+j,y,j===0?'#fffdf2':'#ffb542bb')
@@ -265,7 +268,7 @@ export class Scene {
       }
       if(!s.pulse && elapsed<.33) {
         const c=s.note.pitch.replace('b','♭')
-        const px=clamp(x+(x>135?45:-45),32,238), py=y-23-elapsed*65
+        const px=clamp(x+(x>135 && !cue?45:-45),32,238), py=y-23-elapsed*65
         letters(p,c,px,py+1,'#111537',2)
         letters(p,c,px,py,'#ffffda',2)
       }
@@ -311,10 +314,14 @@ export class Scene {
       letters(p,g.cleared+'/24 FLOORS',135,179,'#87ffff',1,2)
     }
     targets(p,g,t,cam,h,hide,this.shots,look)
-    if(pending)reloadCue(p,prep,hide)
+    if(cue)reloadCue(p,cue,hide)
+    else if(fx?.note.type==='swipe' && fx.result!=='MISS' && t-fx.time<.115){
+      const offset=(fx.time-fx.note.time)*fx.direction
+      reloadCue(p,{direction:fx.direction,offset,ready:fx.result!=='GREAT'},hide)
+    }
     if(!hide){
       const accent=pose.type?'#ffcf6c':tint
-      controls(p,g,t,fx)
+      controls(p,g,t,fx,cue)
       letters(p,pose.type?'CANNON':'RIFLE',27,465,accent)
       const fill=pose.type?charge:clamp(load/this.reload.duration)
       for(let i=0;i<10;i++)box(51+i*5,466,4,4,fill*10>i?accent:'#333857')

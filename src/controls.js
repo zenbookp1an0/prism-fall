@@ -21,36 +21,66 @@ function magazine(p,x,y,c){
   box(x-5,y-12,9,2,'#ffcf65')
 }
 
-function arrows(p,x,y,c){
-  for(const d of [-1,1]){
-    const u=x+19*d
-    p.box(u-1,y-5,3,11,c)
-    p.poly([u-6,y+d*3,u,y+d*10,u+6,y+d*3],c)
-  }
+function arrow(p,x,tip,d,c){
+  const y=tip-12*d
+  p.poly([x,tip,x+13,y,x+5,y,x+5,y-12*d,x-5,y-12*d,x-5,y,x-13,y],c)
 }
 
-export function reloadCue(p,progress,hide) {
-  const {box,poly}=p,x=135,y=259
-  const ready=progress===1,c=ready?'#ffffff':'#ff76c6'
-  const gap=Math.round((1-progress)*23)
-  if(ready)p.light(x,y,36,'#ff40bce8')
+// 上划 / 下划 on the key, legible even when the player watches the tower.
+function swipeLabel(p,x,y,d,c){
+  const {box,line}=p
+  if(d<0){
+    box(x,y+13,15,2,c)
+    box(x+6,y,2,14,c)
+    box(x+7,y+5,7,2,c)
+  }else{
+    box(x,y+1,15,2,c)
+    box(x+6,y+2,2,13,c)
+    line(x+8,y+5,x+13,y+9,c)
+    line(x+8,y+6,x+13,y+10,c)
+  }
+  x+=17
+  line(x,y+5,x+9,y+3,c)
+  line(x,y+6,x+9,y+4,c)
+  for(const a of [0,1]){
+    line(x+2+a,y,x+4+a,y+10,c)
+    line(x+4+a,y+10,x+7+a,y+14,c)
+    line(x+7+a,y+14,x+8+a,y+12,c)
+    line(x+7+a,y+6,x+a,y+13,c)
+  }
+  line(x+6,y,x+8,y+1,c)
+  box(x+10,y+3,1,8,c)
+  box(x+13,y,2,15,c)
+  box(x+11,y+13,3,2,c)
+}
+
+export function reloadCue(p,{direction:d,offset,ready},hide) {
+  const {box,poly}=p,x=234,y=d<0?164:229
+  const tip=y+Math.round(62*offset)
+  const c=ready?'#ffffff':'#ff6cbb'
+  // The arrow tip travels towards the stationary white strike line.
+  poly([212,139,256,139,256,246,249,253,212,253],'#070822ed')
+  for(const side of [-1,1]){
+    box(x+side*20,139,1,108,'#a34586')
+    for(let j=1;j<=4;j++)box(x+side*16-2,y-15*j*d,5,2,'#73366b')
+  }
+  box(214,251,35,2,'#a34586')
+  p.line(248,252,254,246,'#ff76c6')
+  box(x-2,145,4,102,'#39183f')
   if(!hide){
-    poly([x-31,y-20,x-25,y-26,x+31,y-26,x+31,y-15,x+25,y-11,x-31,y-11],ready?'#ffffff':'#090725f5')
-    letters(p,'RELOAD',x,y-22,ready?'#3e103e':c,1,2)
+    poly([186,119,192,113,264,113,264,133,258,139,186,139],ready?'#fffaff':'#230c32')
+    box(193,113,71,2,c)
+    letters(p,'RELOAD',225,119,ready?'#530b40':c,2,2)
   }
-  for(const d of [-1,1]){
-    box(x+d*10-2,y-10,5,gap+7,'#100b29')
-    box(x+d*10-1,y-10,3,gap+7,ready?c:'#a04281')
-    box(x+d*10-2,y-10,5,4,c)
-    box(x+d*19-6,y-5,13,21,'#090725de')
-  }
-  arrows(p,x,y+5,c)
-  magazine(p,x,y+3+gap,c)
-  box(x-12,y-13,25,5,'#0c0827')
-  box(x-11,y-12,23,3,c)
+  box(x-21,y-6,43,13,ready?'#ff329fde':'#99326b88')
+  box(x-25,y-1,51,3,'#ffffff')
+  for(const side of [-1,1])box(x+side*25-2,y-5,5,11,'#ffffff')
+  if(ready)p.light(x,y,34,'#ff43c4b0')
+  arrow(p,x,tip,d,c)
+  box(x-3,tip-11*d,7,2,ready?'#ff45b7':'#fff1fb')
 }
 
-function icon(p,type,x,y,c){
+function icon(p,type,x,y,c,direction){
   if(type==='tap'){
     ring(p,x,y,9,c)
     for(const d of [-1,1]){
@@ -63,13 +93,13 @@ function icon(p,type,x,y,c){
       p.box(x+a,y-9,5,18,c)
       p.box(x+a,y-9,1,15,'#fff4bd')
     }
-  }else{
-    magazine(p,x,y,c)
-    arrows(p,x,y,c)
-  }
+  }else if(direction){
+    arrow(p,x-19,y+12*direction,direction,c)
+    swipeLabel(p,x-2,y-7,direction,c)
+  }else magazine(p,x,y,c)
 }
 
-export function controls(p,g,t,fx) {
+export function controls(p,g,t,fx,cue) {
   const {poly,box}=p,y=padY
   box(0,y-56,270,113,p.ramp(y-56,113,['#04082100','#04061cbc','#070b1ff2']))
   if(!g.next)return
@@ -95,7 +125,7 @@ export function controls(p,g,t,fx) {
     const touch=g.contact?.type===type && t-g.contact.time<.075
     const hit=fx?.note.type===type && fx.result!=='MISS' && t-fx.time<.08
     const pressed=hit||touch||held
-    const ready=active && progress===1
+    const ready=active && (type==='swipe'?cue?.ready:progress===1)
     const z=y+(pressed?3:0)
     const c=ready?'#ffffff':glow
     const face=(w,h,v,color)=>poly([x-w+7,v-h,x+w,v-h,x+w,v+h-7,x+w-7,v+h,x-w,v+h,x-w,v-h+7],color)
@@ -105,18 +135,18 @@ export function controls(p,g,t,fx) {
     face(39,30,z,active||pressed?c:'#445172')
     face(37,28,z,pressed?glow:active?shade:'#101730')
     face(35,26,z,hit?glow:pressed?shade:'#070e2ece')
-    if(active){
+    if(active && type!=='swipe'){
       const span=Math.round(31*(1-progress))
       box(x-31,z-27,32-span,3,c)
       box(x+span,z-27,32-span,3,c)
-      const count=type==='swipe'?0:rapid(g.index)?(rapid(g.index+1)?3:2):1
+      const count=rapid(g.index)?(rapid(g.index+1)?3:2):1
       for(let j=0;j<count;j++){
         const u=x+14*(j-(count-1)/2)
         poly([u-6,z-39,u+6,z-39,u,z-33],c)
       }
     }
     const ink=hit?'#09142a':pressed?'#ffffff':c
-    icon(p,type,x,z-7,ink)
+    icon(p,type,x,z-7,ink,hit?fx.direction:cue?.direction)
     letters(p,held?'LIFT':name,x,z+12,pressed?ink:active?'#ffffff':'#c0c9ef',1,2)
     box(x-34,z+22,7,1,glow)
     box(x+27,z-24,7,1,glow)

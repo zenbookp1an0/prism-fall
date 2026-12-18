@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {chart,grade,rank,Round,notes,finale,plateStart,flickDirection,flightTime,padY,padAt,songDuration,speed,reloadTiming,perfect,great} from '../src/game.js'
+import {chart,grade,rank,Round,notes,finale,plateStart,flickDirection,flightTime,padY,padAt,songDuration,speed,reloadTiming,reloadPrompt,perfect,great} from '../src/game.js'
 
 const round=(charges=0)=>new Round(charges,false,()=>{})
 
@@ -147,7 +147,31 @@ test('only a vertical flick on the right pad throws a magazine',()=>{
   }
 })
 
-test('reload cue docks on the perfect window and the magazine seats before the next input',()=>{
+test('the reload arrow previews one second ahead and reaches the line on the beat',()=>{
+  const events=[]
+  const demo=new Round(0,true,e=>{if(e.note.type==='swipe')events.push(e)})
+  let direction=-1
+  for(const [i,n] of notes.entries()){
+    if(n.type!=='swipe')continue
+    const cue=dt=>reloadPrompt(notes[i-1],n.time+dt)
+    assert.equal(cue(-1.01),undefined)
+    assert.equal(cue(-1).direction,direction)
+    assert.equal(cue(-.5).offset,-.5*direction)
+    assert.equal(cue(-perfect-.001).ready,false)
+    assert.equal(cue(-perfect).ready,true)
+    assert.equal(Math.abs(reloadPrompt(n,n.time).offset),0)
+    assert.equal(cue(perfect).ready,true)
+    assert.equal(cue(perfect+.001).ready,false)
+    assert.equal(cue(great+.001),undefined)
+    demo.tick(n.time)
+    assert.equal(events.at(-1).direction,direction)
+    assert.equal(reloadPrompt(demo.next,n.time),undefined)
+    direction*=-1
+  }
+  assert.equal(events.length,10)
+})
+
+test('the rifle tilts by the perfect window and the magazine seats before the next input',()=>{
   for(const [index,n] of notes.entries()){
     if(n.type!=='swipe')continue
     const g=round()

@@ -20,6 +20,11 @@ function rifle(parts,s) {
   const body=parts('frame',[0,0,0])
   body.box(0,1,-48,21,24,88,ink,4)
   body.box(0,4,-62,22,27,18,carbon,4)
+  body.box(0,2,-86,16,16,25,ink,3)
+  body.box(0,4,-92,21,25,21,carbon,4)
+  body.box(0,4,-94,22,27,5,slate,4)
+  body.box(0,4,-98,22,27,5,ink,4)
+  body.box(-10,1,-90,2,3,17,trim)
   body.box(0,2,-49,23,26,4,light,4)
   body.box(0,1,-45,24,26,11,slate,4)
   body.box(0,17,-24,13,22,16,ink,2)
@@ -229,18 +234,18 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
   const shift=view?.reduced?0:1
   const prep=shift*(reload?1-smooth(k/.35):view?.prep||0)
   const tilt=shift*sin(progress*PI)**2
-  const roll=view?.36+.28*prep+.5*swing+.06*kick-.52*tilt+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
+  const roll=view?.5+.16*prep+.34*swing+.06*kick-.52*tilt+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
   let yaw=-.49, pitch=.09
   let X=38-type*11+sin(t*1.7)*1.5,Y=110-type*11+cos(t*2)*1.1,Z=132+type*13
   if(view){
     // Aim the bore through the same screen ray as the reticle. Increasing
     // eye relief on wide shots leaves the floor and the hands in view.
     const dx=aim[0]-135,dy=215-aim[1]
-    yaw=Math.atan2(dx,225)-swing*.26
-    pitch=Math.atan2(dy,Math.hypot(225,dx))+kick*.07+swing*(up?.36:.13)
+    yaw=Math.atan2(dx-52+10*weight,225)-swing*.2
+    pitch=Math.atan2(dy+30-weight*9,Math.hypot(225,dx-52))+kick*.07+swing*(up?.36:.13)
     Z=212+weight*28+view.tilt*14-kick*9+lock*6
-    X=(40+dx*.29+shift*4*sin(t*2.6)+14*swing+9*prep-10*tilt)*Z/225
-    Y=((view.hide?152:119)-weight*10+shift*3*cos(t*2.6)+kick*6-9*prep-(up?23:18)*swing-12*tilt)*Z/225
+    X=(61+dx*.22+shift*4*sin(t*2.6)+5*swing+4*prep-10*tilt)*Z/225
+    Y=((view.hide?130:84)-weight*8+shift*3*cos(t*2.6)+kick*6-9*prep-(up?23:18)*swing-12*tilt)*Z/225
   }
   function project(x,y,z) {
     const d=z*cos(pitch)+y*sin(pitch)
@@ -292,8 +297,7 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     drawPart(g,transform,angle)
     if(u>.12 && i>0 && (i<=3||g.name==='arm'||g.name==='mag'||g.name==='optic'))arcs.push(transform(g.solids[0].front[0]))
   }
-  if(view)triggerHand(p,project(23+weight*11,13,-20),pose,roll,kick,view.hide,composite)
-  else composite(p)
+  composite(p)
   for(const [x,y] of arcs){
     electric(p,x,y,body[0],body[1],t+x,neon)
     p.star(x,y,2,neon)
@@ -321,7 +325,10 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     p.light(x,y,28,'#fff3b8cc')
   }
   if(view) {
-    const front=project(-11-10*weight,6+7*weight,44)
+    const seat=project(-(10+14*weight)*si,(10+14*weight)*co,-24)
+    const angle=.61-.21*swing-.13*tilt+.001*(200-aim[1])
+    triggerHand(p,seat,angle,view.press,neon)
+    const front=project(-5-11*weight,5+9*weight,62)
     const mag=project(-(34+lift)*si-pocket,(34+lift)*co,18)
     supportHand(p,front,mag,pose,grip,view.hide)
   }

@@ -33,7 +33,7 @@ export function flickDirection(start,end) {
   if(padAt(start)!=='swipe'||Math.abs(dy)<11||Math.abs(dy)<Math.abs(dx))return 0
   return Math.sign(dy)
 }
-// The hand, reticle and latch sound all use the same magazine timing.
+// The hand and latch sound use the same magazine timing.
 export function reloadTiming(e) {
   const duration=clamp(notes[e.index+1].time-e.time-.035,.16,.47)
   const up=e.direction===-1
@@ -49,6 +49,16 @@ export function flightTime(e) {
   return e.note.type==='plate'?.286:.033
 }
 const reloads=notes.filter(n=>n.type==='swipe')
+for(const [i,n] of reloads.entries())n.direction=i%2?1:-1
+
+// Preview across the preceding input. The arrow crosses the line on the
+// written beat, independently of the earlier PERFECT window opening.
+export function reloadPrompt(next,t) {
+  if(!next)return
+  const n=reloads.find(r=>r.time>=next.time)
+  if(!n || n.time-t>1 || t-n.time>great+1e-6)return
+  return {direction:n.direction,offset:(t-n.time)*n.direction,ready:grade(t-n.time)==='PERFECT'}
+}
 const power=n=>n.type==='hold'?3:n.type==='swipe'?2:1
 const total=notes.slice(0,finale).reduce((sum,n)=>sum+power(n),0)
 export const grade=error=>Math.abs(error)<=perfect+1e-6?'PERFECT':Math.abs(error)<=great+1e-6?'GREAT':'MISS'
@@ -187,7 +197,7 @@ export class Round {
       this.points+=result==='PERFECT'?1:.7
       if(n.type==='plate' && count===4)this.cleared++
     }
-    if(n.type==='swipe')direction??=reloads.indexOf(n)%2?1:-1
+    if(n.type==='swipe')direction??=n.direction
     this.fire({note:n,index:this.index-1,result,time:t,count,direction,collapse:this.cleared>before,cleared:this.cleared,combo:this.combo})
   }
 }
