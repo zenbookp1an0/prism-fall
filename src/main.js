@@ -17,7 +17,7 @@ const save=loadSave()
 const motion=matchMedia('(prefers-reduced-motion:reduce)')
 const pointers=new Map()
 let mode='home', previous, game, pauseTime, hide=false, calibration=null
-const time=()=>clock()-save.offset/1000
+const time=()=>Math.max(0,clock()-save.offset/1000)
 
 function show(screen,message='') {
   mode=screen
