@@ -34,7 +34,7 @@ function plates(p,g,t,hide) {
   if(!n && elapsed>.5){
     for(let i=0;i<49;i++){
       const h=3+Math.abs(Math.sin(i*11.2+t*4)*Math.cos(i*.09+t))*34
-      box(14+i*5,420-h/2,3,h,i%5?'#365fb4':'#70b9fb')
+      p.box(14+i*5,420-h/2,3,h,i%5?'#365fb4':'#70b9fb')
     }
     return
   }
