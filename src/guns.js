@@ -1,6 +1,7 @@
 import {clamp,mix,smooth} from './pixel.js'
 import {material,part,beginModel,drawPart,composite} from './mesh.js'
 import {notes} from './game.js'
+import {hands} from './hands.js'
 
 export const guns=[
   {name:'极光棱镜',price:0,colors:['#cbffff','#18efff','#2687ff','#705afa','#29357c']},
@@ -189,11 +190,15 @@ const swaps=notes.flatMap((n,i)=>{
   const prev=notes[i-1].time
   return [[Math.max(n.time-.43,prev+.023),n.time+.075,1],[n.time+n.duration+.015,notes[i+1].time,0]]
 })
-export function weaponState(t) {
+export function weaponState(t,reload) {
   const swap=swaps.findLast(v=>v[0]<=t)
-  if(!swap)return {type:0,progress:1}
-  const [start,end,to]=swap, progress=clamp((t-start)/(end-start))
-  return {type:progress<.39?1-to:to,progress}
+  if(!swap)return {type:0,progress:1,weight:0,to:0}
+  const [start,end,to]=swap
+  // On a reload followed by a hold, begin releasing the foregrip as the new magazine locks.
+  const ready=to && reload?.seated && reload.time<end?Math.max(start,reload.time+reload.seated):start
+  const progress=clamp((t-ready)/(end-ready))
+  const weight=smooth((progress-.14)/.56)
+  return {type:progress<.39?1-to:to,progress,weight:to?weight:1-weight,to}
 }
 export function electric(p,x,y,u,v,t,c) {
   let a=x,b=y
@@ -214,71 +219,17 @@ export function ring(p,x,y,r,color,ratio=1,start=0,end=2*PI) {
   }
 }
 
-// Both gloves are depth-tested with the gun. Fingers wrap the handguard and
-// pistol grip, while the supporting wrist can travel to the magazine well.
-const glove=material('#485473'), pad=material('#8295af')
-function hand(support) {
-  const h=part('hand')
-  h.box(0,5,-9,13,19,19,ink,3)
-  h.box(0,5,-8,14,17,16,glove,3)
-  h.box(-6,6,-7,5,13,15,carbon,2)
-  h.box(-8,6,-5,2,7,10,slate,1)
-  h.box(-9,7,-4,1,2,7,steel)
-  for(let i=0;i<4;i++){
-    const a=support?i*5-8:0, b=support?-2:i*5-5
-    h.box(4,b,a-2,12,5,5,ink,1)
-    h.box(2,b-1,a-2,9,4,4,pad,1)
-    if(support){
-      h.box(-4,-2,a-2,8,8,4.9,ink,2)
-      h.box(-4,-3,a-2,7,6,3.5,pad,1)
-      h.box(-7,-1,a-2,2,4,3.5,glove,1)
-    }
-    h.box(10,b+1,a-2,5,5,4,glove,1)
-  }
-  h.box(-2,1,-12,8,9,10,ink,2)
-  h.box(-2,-2,-12,7,8,10,glove,2)
-  h.box(-1,-5,-11,7,4,8,pad,1)
-  h.box(0,15,-7,15,6,16,carbon,2)
-  h.box(0,15,-8,15,2,17,brass,1)
-  return h
-}
-const fore=hand(true),rearGrip=hand(false)
-function sleeve(p,[x,y],end) {
-  const {ctx,box,poly}=p
-  const angle=Math.atan2(x-end,501-y)
-  ctx.save()
-  ctx.translate(Math.round(x),Math.round(y))
-  ctx.rotate(angle)
-  poly([-12,-5,12,-5,20,42,28,93,28,190,-29,190,-25,80,-19,47],'#070921')
-  poly([-10,0,10,0,18,48,26,100,25,188,-25,188,-23,85,-17,46],'#222947')
-  poly([-7,0,0,0,-4,55,-20,99,-15,46],'#404a6a')
-  poly([8,13,15,47,20,89,12,63,5,30],'#101637')
-  for(let j=0;j<3;j++){
-    const v=28+j*19
-    poly([-11,v,10,v+5,-6,v+5,-11,v+12],'#0c122f')
-  }
-  poly([-18,54,16,49,20,66,-20,72],'#0c1227')
-  poly([-18,56,16,51,17,58,-19,64],'#3c4a68')
-  box(-13,54,14,11,'#0b1024')
-  box(-12,55,12,8,'#62738a')
-  box(-10,57,8,5,'#171937')
-  box(-12,2,24,17,'#0c1025')
-  box(-11,3,22,12,'#404c6a')
-  box(-9,6,17,7,'#151d38')
-  box(-9,8,9,2,'#68e2ec')
-  box(-11,18,22,2,'#965332')
-  ctx.restore()
-}
-
 export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),view) {
   const swap=view?.reload
   const reload=load>=0 && load<swap?.duration
-  const {type,progress}=reload?{type:0,progress:1}:pose
+  if(reload && load<swap.seated)pose={type:0,progress:1,weight:0,to:0}
+  const {type,progress,weight=type}=pose
   const k=reload?load/swap.duration:0,up=swap?.direction===-1
   const swing=sin(PI*k), lock=progress>.84?sin((progress-.84)*PI/.16):0
   const shift=view?.reduced?0:1
   const prep=shift*(reload?1-smooth(k/.35):view?.prep||0)
-  const roll=view?.36+.28*prep+.5*swing+.06*kick+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
+  const tilt=shift*sin(progress*PI)**2
+  const roll=view?.36+.28*prep+.5*swing+.06*kick-.8*tilt+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
   let yaw=-.49, pitch=.09
   let X=38-type*11+sin(t*1.7)*1.5,Y=110-type*11+cos(t*2)*1.1,Z=132+type*13
   if(view){
@@ -287,9 +238,9 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     const dx=aim[0]-135,dy=215-aim[1]
     yaw=Math.atan2(dx,225)-swing*.26
     pitch=Math.atan2(dy,Math.hypot(225,dx))+kick*.07+swing*(up?.36:.13)
-    Z=212+type*28+view.tilt*14-kick*9+lock*6
-    X=(55+dx*.37+shift*4*sin(t*2.6)+7*swing)*Z/225
-    Y=((view.hide?164:137)-type*13+shift*3*cos(t*2.6)+kick*6-14*prep-(up?30:21)*swing)*Z/225
+    Z=212+weight*28+view.tilt*14-kick*9+lock*6
+    X=(55+dx*.37+shift*4*sin(t*2.6)+7*swing-14*tilt)*Z/225
+    Y=((view.hide?164:137)-weight*13+shift*3*cos(t*2.6)+kick*6-14*prep-(up?30:21)*swing-20*tilt)*Z/225
   }
   function project(x,y,z) {
     const d=z*cos(pitch)+y*sin(pitch)
@@ -311,16 +262,7 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     86*smooth((k-release)/.14)*(1-smooth((k-.39)/.29))
   const port=project(-(32+pull)*sin(roll),(32+pull)*cos(roll),18)
   beginModel()
-  if(view){
-    const co=cos(roll),si=sin(roll)
-    const mount=(hand,a,b,c,end,reach=0)=>{
-      const transform=([x,y,z])=>project((a+x*1.18)*co-(b+y*1.2)*si,(a+x*1.18)*si+(b+y*1.2)*co+reach,c+z*1.18)
-      sleeve(p,transform([0,13,0]),end)
-      drawPart(hand,transform,roll)
-    }
-    mount(rearGrip,-8,type?32:25,type?-47:-20,243)
-    mount(fore,mix(type?-23:-15,-12,grip),mix(type?13:4,32+lift,grip),mix(52,19,grip),93-31*grip,pocket*grip)
-  }
+  if(view)hands(p,project,roll,pose,{grip,lift,pocket},kick,charge)
   const arcs=[]
   for(const [i,g] of rigs[skin][type].entries()){
     const u=progress<.39?smooth(progress/.39):1-smooth((progress-.39-(i%4)*.047)/.39)

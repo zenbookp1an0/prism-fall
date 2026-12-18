@@ -167,7 +167,7 @@ export class Scene {
     glassTower(p,cam,t,this.levels,sink===1?0:sink*step,charge,tier,g.damage,this.wall)
     ctx.restore()
     const tint=guns[gun].colors[1]
-    const pose=weaponState(t)
+    const pose=weaponState(t,this.reload)
     cabin(p,t,cam.tilt,reduced)
     const load=t-this.reload.time
     const pending=g.next?.type==='swipe' && g.next.time-t<=1.35
