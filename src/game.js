@@ -33,6 +33,13 @@ export function flickDirection(start,end) {
   if(padAt(start)!=='swipe'||Math.abs(dy)<11||Math.abs(dy)<Math.abs(dx))return 0
   return Math.sign(dy)
 }
+// The hand, reticle and latch sound all use the same magazine timing.
+export function reloadTiming(e) {
+  const duration=clamp(notes[e.index+1].time-e.time-.035,.16,.47)
+  const up=e.direction===-1
+  const eject=duration*(up?.4:.25)
+  return {duration,eject,seated:eject+duration*(up?.24:.48)}
+}
 export function flightTime(e) {
   if(e.note.type==='swipe'){
     if(e.direction===1)return .62
@@ -59,6 +66,12 @@ export class Round {
     this.plates=null
   }
   get next() {return notes[this.index]}
+  approach(t) {
+    const prev=notes[this.index-1]
+    const start=this.hold?this.hold.start:prev?prev.time+(prev.duration||0):0
+    const end=this.next.time+(this.hold?this.next.duration:0)-perfect
+    return 1-clamp((end-t)/Math.min(1-perfect,end-start))
+  }
   get accuracy() {return this.index?100*this.points/this.index:100}
   get tier() {return this.combo>=50?2:this.combo>=20?1:0}
   get coins() {

@@ -19,11 +19,11 @@ export function target(cam,h,index) {
 
 export function sight(cam,h,g,t) {
   const i=g.index,n=g.next
-  const dest=target(cam,h,i)
+  const dest=n?.type==='swipe'?[135,205]:target(cam,h,i)
   if(!n || n.type==='plate' || g.hold)return dest
   const prev=notes[i-1]
   const start=Math.max(prev?prev.time+(prev.duration||0)+.045:0,n.time-1)
-  const from=prev?target(cam,h,i-1):[172,254]
+  const from=prev?.type==='swipe'?[135,205]:prev?target(cam,h,i-1):[172,254]
   const k=smooth((t-start)/(n.time-perfect-start))
   return [mix(from[0],dest[0],k),mix(from[1],dest[1],k)-Math.sin(k*Math.PI)*9]
 }
@@ -66,15 +66,6 @@ function core(p,[x,y],remain,holding,hide) {
     p.box(x-w-1,y-45,w*2+3,3,c)
   }
 }
-function reloadCue(p,[x,y],wait,hide) {
-  const c=wait<=perfect?'#ffffff':'#ff72ca'
-  const a=7+Math.round(14*clamp((wait-perfect)/.9))
-  for(const d of [-1,1]){
-    const v=y-41+d*a
-    p.poly([x-8,v,x,v+5*d,x+8,v,x+8,v-3*d,x,v+2*d,x-8,v-3*d],c)
-  }
-  if(!hide)label(p,'FLICK',x,y-44,c)
-}
 
 function finale(p,g,t,y,hide) {
   const n=g.next
@@ -105,27 +96,28 @@ function finale(p,g,t,y,hide) {
 
 export function targets(p,g,t,cam,h,hide,shots,look) {
   if(t>=plateStart)return finale(p,g,t,cam.project(0,0,h)[1],hide)
+  const reloading=g.next?.type==='swipe' || shots.some(s=>s.mag && t-s.time<s.seated)
   for(let i=g.index+1;i>=g.index;i--){
     const n=notes[i]
     if(!n || n.time-t>1.3 || n.type==='plate')continue
     const pos=target(cam,h,i),[x,y]=pos
     const active=i===g.index,holding=active&&g.hold
     const wait=n.time-t+(holding?n.duration:0)
-    const swipe=n.type==='swipe'
-    if(swipe && active)reloadCue(p,pos,wait,hide)
     if(n.type==='hold'){
       if(active)core(p,pos,wait,holding,hide)
-      else if(wait<.62)label(p,'II',x,y-46,gold[1])
+      else if(!reloading && wait<.62)label(p,'II',x,y-46,gold[1])
       continue
     }
     const old=shots.findLast(s=>s.index===i-2 && (s.note.type==='tap'||s.mag&&!s.base))
     const age=old?t-old.time-old.flight:1
     const rise=active?1:clamp(Math.min(age-.06,1.3-wait)/.17)
     if(age>=0 && rise>0)guard(p,pos,clamp((.38-wait)/.23),0,rise)
-    const c=swipe?'#ff59bc':active?(wait<=perfect?'#ff3149':'#ffdf92'):'#68dffc'
+    if(reloading || n.type==='swipe')continue
+    const c=active?(wait<=perfect?'#ff3149':'#ffdf92'):'#68dffc'
     p.poly([x-6,y-23,x+6,y-23,x,y-16],'#060522')
     p.poly([x-5,y-23,x+5,y-23,x,y-18],c)
   }
+  if(reloading)return
   const fired=shots.findLast(s=>s.note.type==='tap' && s.result!=='MISS' && t-s.time<.045)
   if(fired)crosshair(p,target(cam,h,fired.index),true)
   else if(g.next?.type==='tap' && g.next.time-t<=1.3)crosshair(p,look,g.next.time-t<=perfect)

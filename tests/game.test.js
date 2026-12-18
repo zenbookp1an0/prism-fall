@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {chart,grade,rank,Round,notes,finale,plateStart,flickDirection,flightTime,padY,padAt,songDuration,speed} from '../src/game.js'
+import {chart,grade,rank,Round,notes,finale,plateStart,flickDirection,flightTime,padY,padAt,songDuration,speed,reloadTiming,perfect,great} from '../src/game.js'
 
 const round=(charges=0)=>new Round(charges,false,()=>{})
 
@@ -144,6 +144,28 @@ test('only a vertical flick on the right pad throws a magazine',()=>{
     assert.equal(events[0].direction,sign)
     assert.equal(flightTime(events[0]),sign===1?.62:.47)
     assert.equal(g.hits,2)
+  }
+})
+
+test('reload cue docks on the perfect window and the magazine seats before the next input',()=>{
+  for(const [index,n] of notes.entries()){
+    if(n.type!=='swipe')continue
+    const g=round()
+    g.index=index
+    const prev=notes[index-1]
+    const start=prev.time+(prev.duration||0)
+    assert.equal(g.approach(start),0)
+    assert.ok(g.approach(n.time-perfect-.01)<1)
+    assert.equal(g.approach(n.time-perfect),1)
+    assert.equal(g.approach(n.time),1)
+    for(const direction of [-1,1]){
+      for(const offset of [-great,0,great]){
+        const time=n.time+offset
+        const {eject,seated,duration}=reloadTiming({index,time,direction})
+        assert.ok(eject>0 && eject<seated && seated<duration)
+        assert.ok(time+seated<notes[index+1].time-perfect)
+      }
+    }
   }
 })
 

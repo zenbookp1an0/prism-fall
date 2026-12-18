@@ -271,12 +271,14 @@ function sleeve(p,[x,y],end) {
 }
 
 export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),view) {
-  const reload=load>=0 && load<(view?.duration||.34)
+  const swap=view?.reload
+  const reload=load>=0 && load<swap?.duration
   const {type,progress}=reload?{type:0,progress:1}:pose
-  const k=reload?load/view.duration:0,up=view?.direction===-1
+  const k=reload?load/swap.duration:0,up=swap?.direction===-1
   const swing=sin(PI*k), lock=progress>.84?sin((progress-.84)*PI/.16):0
   const shift=view?.reduced?0:1
-  const roll=view?.36+.5*swing+.06*kick+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
+  const prep=shift*(reload?1-smooth(k/.35):view?.prep||0)
+  const roll=view?.36+.28*prep+.5*swing+.06*kick+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
   let yaw=-.49, pitch=.09
   let X=38-type*11+sin(t*1.7)*1.5,Y=110-type*11+cos(t*2)*1.1,Z=132+type*13
   if(view){
@@ -287,7 +289,7 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     pitch=Math.atan2(dy,Math.hypot(225,dx))+kick*.07+swing*(up?.36:.13)
     Z=212+type*28+view.tilt*14-kick*9+lock*6
     X=(55+dx*.37+shift*4*sin(t*2.6)+7*swing)*Z/225
-    Y=((view.hide?164:137)-type*13+shift*3*cos(t*2.6)+kick*6-(up?30:21)*swing)*Z/225
+    Y=((view.hide?164:137)-type*13+shift*3*cos(t*2.6)+kick*6-14*prep-(up?30:21)*swing)*Z/225
   }
   function project(x,y,z) {
     const d=z*cos(pitch)+y*sin(pitch)
@@ -298,9 +300,9 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
   const muzzle=project(0,0,type?98:120)
   const body=project(0,0,15)
   const neon=type?'#ffc151':guns[skin].colors[1]
-  const release=up?.4:.25
+  const release=reload?swap.eject/swap.duration:.25
   const pull=up?0:23*smooth((k-.115)/.135)
-  const seat=smooth((k-release)/(up?.24:.48))
+  const seat=reload?smooth((load-swap.eject)/(swap.seated-swap.eject)):0
   const offset=k<release?pull:(up?28:54)*(1-seat)
   const grip=smooth(k/(up?.16:.12))*(1-smooth((k-.7)/.3))
   const lift=up&&k<release?mix(67,28,smooth((k-.16)/.24)):offset
@@ -350,6 +352,11 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
   for(const [x,y] of arcs){
     electric(p,x,y,body[0],body[1],t+x,neon)
     p.star(x,y,2,neon)
+  }
+  if(reload && load>=swap.seated && load<swap.seated+.075){
+    const flash=1-(load-swap.seated)/.075
+    p.light(port[0],port[1],23*flash,'#ff54cadb')
+    p.box(port[0]-8*flash,port[1],16*flash,2,'#fff0fa')
   }
   if(arcs.length)p.light(body[0],body[1],39,neon+'8f')
   if(lock>.02) {

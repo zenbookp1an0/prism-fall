@@ -1,10 +1,10 @@
 import {pen,clamp,logo,letters,jewel,ice,rose,random,mix} from './pixel.js'
 import {city,glassTower,camera,step} from './city.js'
 import {guns,weapon,weaponState,ring,flyingMagazine,electric} from './guns.js'
-import {chart,notes,flightTime,speed,songDuration} from './game.js'
+import {chart,reloadTiming,flightTime,speed,songDuration} from './game.js'
 import {target,targets,sight} from './targets.js'
 import {cabin} from './cabin.js'
-import {controls} from './controls.js'
+import {controls,reloadCue} from './controls.js'
 import {guard,shatter,counterfire} from './guards.js'
 
 const rnd=random(983)
@@ -82,9 +82,7 @@ export class Scene {
     const mag=e.note.type==='swipe'
     const shot={...e,mag,base:mag&&e.direction===1,flight:flightTime(e)}
     if(mag){
-      // Compress the swap for a sixteenth-note follow-up, never the flight.
-      shot.duration=clamp(notes[e.index+1].time-e.time-.035,.16,.47)
-      shot.eject=shot.duration*(e.direction===-1?.4:.25)
+      Object.assign(shot,reloadTiming(e))
       this.reload=shot
     }
     this.shots.push(shot)
@@ -172,8 +170,10 @@ export class Scene {
     const pose=weaponState(t)
     cabin(p,t,cam.tilt,reduced)
     const load=t-this.reload.time
+    const pending=g.next?.type==='swipe' && g.next.time-t<=1.35
+    const prep=pending?g.approach(t):0
     const {muzzle,port}=weapon(p,gun,t,barrel,reduced?kick*.3:kick,load,charge,pose,
-      {reduced,hide,tilt:cam.tilt,direction:this.reload.direction,duration:this.reload.duration})
+      {reduced,hide,tilt:cam.tilt,prep,reload:this.reload})
     if(g.hold) {
       const [x,y]=this.aim,[u,v]=muzzle
       for(let j=-2;j<=2;j++)line(u+j,v,x+j,y,j===0?'#fffdf2':'#ffb542bb')
@@ -311,6 +311,7 @@ export class Scene {
       letters(p,g.cleared+'/24 FLOORS',135,179,'#87ffff',1,2)
     }
     targets(p,g,t,cam,h,hide,this.shots,look)
+    if(pending)reloadCue(p,prep,hide)
     if(!hide){
       const accent=pose.type?'#ffcf6c':tint
       controls(p,g,t,fx)
