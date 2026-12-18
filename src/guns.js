@@ -1,7 +1,7 @@
 import {clamp,mix,smooth} from './pixel.js'
 import {material,part,beginModel,drawPart,composite} from './mesh.js'
 import {notes} from './game.js'
-import {hands} from './hands.js'
+import {triggerHand,supportHand} from './hands.js'
 
 export const guns=[
   {name:'极光棱镜',price:0,colors:['#cbffff','#18efff','#2687ff','#705afa','#29357c']},
@@ -229,7 +229,7 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
   const shift=view?.reduced?0:1
   const prep=shift*(reload?1-smooth(k/.35):view?.prep||0)
   const tilt=shift*sin(progress*PI)**2
-  const roll=view?.36+.28*prep+.5*swing+.06*kick-.8*tilt+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
+  const roll=view?.36+.28*prep+.5*swing+.06*kick-.52*tilt+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
   let yaw=-.49, pitch=.09
   let X=38-type*11+sin(t*1.7)*1.5,Y=110-type*11+cos(t*2)*1.1,Z=132+type*13
   if(view){
@@ -239,8 +239,8 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     yaw=Math.atan2(dx,225)-swing*.26
     pitch=Math.atan2(dy,Math.hypot(225,dx))+kick*.07+swing*(up?.36:.13)
     Z=212+weight*28+view.tilt*14-kick*9+lock*6
-    X=(55+dx*.37+shift*4*sin(t*2.6)+7*swing-14*tilt)*Z/225
-    Y=((view.hide?164:137)-weight*13+shift*3*cos(t*2.6)+kick*6-14*prep-(up?30:21)*swing-20*tilt)*Z/225
+    X=(40+dx*.29+shift*4*sin(t*2.6)+14*swing+9*prep-10*tilt)*Z/225
+    Y=((view.hide?152:119)-weight*10+shift*3*cos(t*2.6)+kick*6-9*prep-(up?23:18)*swing-12*tilt)*Z/225
   }
   function project(x,y,z) {
     const d=z*cos(pitch)+y*sin(pitch)
@@ -255,14 +255,16 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
   const pull=up?0:23*smooth((k-.115)/.135)
   const seat=reload?smooth((load-swap.eject)/(swap.seated-swap.eject)):0
   const offset=k<release?pull:(up?28:54)*(1-seat)
-  const grip=smooth(k/(up?.16:.12))*(1-smooth((k-.7)/.3))
-  const lift=up&&k<release?mix(67,28,smooth((k-.16)/.24)):offset
-  // Reach below the door sill before presenting the fresh magazine.
-  const pocket=up?96*(1-smooth((k-.16)/.23)):
-    86*smooth((k-release)/.14)*(1-smooth((k-.39)/.29))
-  const port=project(-(32+pull)*sin(roll),(32+pull)*cos(roll),18)
+  const grip=smooth(k/(up?.17:.12))*(1-smooth((k-.71)/.29))
+  const lift=up&&k<release?mix(42,28,smooth((k-.17)/.23)):offset
+  // Bring the spare in from the left. The palm follows the same projected
+  // magazine as it travels into the receiver, above the touch controls.
+  const reach=up?1-smooth((k-.17)/.23):
+    smooth((k-release)/.14)*(1-smooth((k-.39)/.29))
+  const pocket=reach*38
+  const co=cos(roll),si=sin(roll)
+  const port=project(-(32+pull)*si,(32+pull)*co,18)
   beginModel()
-  if(view)hands(p,project,roll,pose,{grip,lift,pocket},kick,charge)
   const arcs=[]
   for(const [i,g] of rigs[skin][type].entries()){
     const u=progress<.39?smooth(progress/.39):1-smooth((progress-.39-(i%4)*.047)/.39)
@@ -275,22 +277,23 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     if(g.name==='core') angle+=charge*PI*1.7
     if(g.name==='brake')dz-=kick*8
     if(g.name==='mag' && reload) {
-      if(up && k>=.16 && k<release){
-        drawPart(g,([x,y,z])=>project(x*cos(roll)-(y+lift)*sin(roll),x*sin(roll)+(y+lift)*cos(roll)+pocket,z),roll)
+      if(up && k>=.17 && k<release){
+        drawPart(g,([x,y,z])=>project(x*co-(y+lift)*si-pocket,x*si+(y+lift)*co,z),roll)
       }
       if(!up && k>=release && k<.39)continue
       dy+=offset
       if(!up && k>=.39){
-        dx+=pocket*sin(roll)
-        dy+=pocket*cos(roll)
+        dx-=pocket*co
+        dy+=pocket*si
       }
     }
-    const co=cos(angle),si=sin(angle)
-    const transform=([x,y,z])=>project(co*(x+dx)-si*(y+dy),si*(x+dx)+co*(y+dy),z+dz)
+    const ca=cos(angle),sa=sin(angle)
+    const transform=([x,y,z])=>project(ca*(x+dx)-sa*(y+dy),sa*(x+dx)+ca*(y+dy),z+dz)
     drawPart(g,transform,angle)
     if(u>.12 && i>0 && (i<=3||g.name==='arm'||g.name==='mag'||g.name==='optic'))arcs.push(transform(g.solids[0].front[0]))
   }
-  composite(p)
+  if(view)triggerHand(p,project(23+weight*11,13,-20),pose,roll,kick,view.hide,composite)
+  else composite(p)
   for(const [x,y] of arcs){
     electric(p,x,y,body[0],body[1],t+x,neon)
     p.star(x,y,2,neon)
@@ -316,6 +319,11 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     p.poly([x-8,y+4,x-4,y-9,x-13,y-k,x,y-10,x+3,y-k*2,x+6,y-6,x+16,y-k,x+7,y+6],'#fff7c9')
     p.star(x,y,k,'#fffedd')
     p.light(x,y,28,'#fff3b8cc')
+  }
+  if(view) {
+    const front=project(-11-10*weight,6+7*weight,44)
+    const mag=project(-(34+lift)*si-pocket,(34+lift)*co,18)
+    supportHand(p,front,mag,pose,grip,view.hide)
   }
   return {muzzle,port}
 }
