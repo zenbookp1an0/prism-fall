@@ -123,7 +123,7 @@ function cannon(parts,s) {
   body.tube(0,0,21,15,57,arc)
   body.tube(0,0,71,16,14,ink)
   body.tube(0,0,83,14,3,hot)
-  const core=parts('core',[17,10,-26])
+  const core=parts('core',[-13,-7,-20])
   core.tube(0,0,-22,24,42,carbon,12)
   core.tube(0,0,-25,25,5,plate)
   core.tube(0,0,-28,22,4,ink)

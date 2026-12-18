@@ -46,7 +46,6 @@ function arm(p,[x,y],side) {
 
 function hand(p,x,y,side,turn,open,accent,kick,drawGun) {
   const {fill:f,seam:l,point}=brush(p,x,y,turn,side)
-  arm(p,point(-1,11),side)
   // The outer knuckles descend towards the little finger. Each tip folds
   // over the grip independently, with the trigger finger extending first.
   for(let i=0;i<4;i++){
@@ -71,6 +70,7 @@ function hand(p,x,y,side,turn,open,accent,kick,drawGun) {
   }
   // On the trigger hand the fingers wrap behind the receiver and the thumb crosses it.
   if(drawGun)drawGun(p)
+  arm(p,point(-1,11),side)
   f(ink,-16,-4,-9,-7,5,-9,14,-7,15,0,12,8,8,16,-11,16,-16,5)
   f(seal,-14,-4,-7,-6,5,-8,12,-6,13,0,8,12,-9,14,-14,6)
   f(leather,-14,-3,-7,-5,5,-7,10,-6,5,2,-1,7,-10,8,-14,4)
