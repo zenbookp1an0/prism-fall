@@ -48,33 +48,41 @@ const rifle=sprite([
   '....k..kkk.........'
 ])
 
-export function guard(p,x,y,main,aim,stun=0,rise=1) {
-  const {ctx,box,line}=p
-  const d=x<135?1:-1
-  // Glass ledge anchored into the front wall, including at narrow upper tiers.
-  const inner=x+35*d
-  p.poly([x-19*d,y+18,inner,y+18,inner,y+24,x-15*d,y+24], '#151638')
-  line(x-d*13,y+24,inner,y+34,'#232968')
-  line(x-d*13,y+25,inner,y+35,'#7984bf')
-  line(x-d*18,y+18,inner,y+18,'#ffffff')
-  line(x-d*18,y+19,inner,y+19,main)
-  for(let j=-12;j<28;j+=7)box(x+j*d,y+21,3,1,main)
+export function guard(p,[x,y,s],aim,stun=0,rise=1) {
+  const {ctx}=p,d=x<135?1:-1
   const crouch=Math.round((1-aim)*4)
   ctx.save()
+  // Helmet visor is the aim point. The boots meet the projected roof at y+27s.
+  ctx.translate(Math.round(x),Math.round(y+27*s))
+  ctx.scale(d*s,s)
+  ctx.fillStyle='#030622bf'
+  ctx.beginPath()
+  ctx.ellipse(0,0,15,3,0,0,Math.PI*2)
+  ctx.fill()
   if(rise<1){
     ctx.beginPath()
-    ctx.rect(x-30,y-22,60,40)
+    ctx.rect(-30,-42,60,42)
     ctx.clip()
   }
-  ctx.translate(x,y+Math.round((1-rise)*35))
-  ctx.scale(d,1)
+  ctx.translate(0,-18+Math.round((1-rise)*35))
   ctx.drawImage(suit,-14,-6)
   ctx.drawImage(helmet,-11,-19+crouch-stun)
-  ctx.drawImage(rifle,-11-stun,-7+crouch)
+  // Foreshorten the barrel as it turns towards the player.
+  ctx.drawImage(rifle,-11-stun,-7+crouch,Math.round(36-13*aim),16)
+  if(aim>.55){
+    ctx.fillStyle='#14102a'
+    ctx.fillRect(7-stun,-2,9,9)
+    ctx.fillStyle='#929bcd'
+    ctx.fillRect(8-stun,-1,7,7)
+    ctx.fillStyle='#3d1936'
+    ctx.fillRect(9-stun,0,5,5)
+    ctx.fillStyle='#ff403e'
+    ctx.fillRect(10-stun,1,3,3)
+  }
   ctx.restore()
   if(rise<1)return
-  p.light(x+3*d,y-9+crouch-stun,8,'#ff264b81')
-  if(aim>.4 && !stun)p.light(x+26*d,y+2,3+6*aim,'#ff402cb8')
+  p.light(x+3*d*s,y+(crouch-stun)*s,7,'#ff264b81')
+  if(aim>.55 && !stun)p.light(x+11*d*s,y+11*s,3+6*aim,'#ff402cb8')
 }
 
 export function shatter(p,x,y,age) {
@@ -105,9 +113,9 @@ export function shatter(p,x,y,age) {
   }
 }
 
-export function counterfire(p,x,y,age) {
+export function counterfire(p,[x,y,s],age) {
   const k=clamp(age/.15)
-  const u=x+(x<135?26:-26),v=y+2
+  const u=x+(x<135?11:-11)*s,v=y+11*s
   if(age<.075) {
     p.star(u,v,10,'#ffffc5')
     p.light(u,v,24,'#ff633adc')

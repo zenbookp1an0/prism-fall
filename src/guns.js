@@ -214,16 +214,81 @@ export function ring(p,x,y,r,color,ratio=1,start=0,end=2*PI) {
   }
 }
 
-export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t)) {
-  const {type,progress}=pose
-  const reload=load>=0 && load<.34 && !type
-  const swing=reload?sin(PI*load/.34):0
-  const lock=progress>.84?sin((progress-.84)*PI/.16):0
-  const roll=.19+.56*swing+.06*kick+.014*sin(t*2)
-  const yaw=-.49+(aim[0]-135)*.0025-.14*swing, pitch=.09+(222-aim[1])*.0024+kick*.12
-  const X=38-type*11+sin(t*1.7)*1.5+kick*4-swing*8
-  const Y=110-type*11+cos(t*2)*1.1+kick*4-swing*12
-  const Z=132+type*13-kick*10+lock*6
+// Both gloves are depth-tested with the gun. Fingers wrap the handguard and
+// pistol grip, while the supporting wrist can travel to the magazine well.
+const glove=material('#485473'), pad=material('#8295af')
+function hand(support) {
+  const h=part('hand')
+  h.box(0,5,-9,13,19,19,ink,3)
+  h.box(0,5,-8,14,17,16,glove,3)
+  h.box(-6,6,-7,5,13,15,carbon,2)
+  h.box(-8,6,-5,2,7,10,slate,1)
+  h.box(-9,7,-4,1,2,7,steel)
+  for(let i=0;i<4;i++){
+    const a=support?i*5-8:0, b=support?-2:i*5-5
+    h.box(4,b,a-2,12,5,5,ink,1)
+    h.box(2,b-1,a-2,9,4,4,pad,1)
+    if(support){
+      h.box(-4,-2,a-2,8,8,4.9,ink,2)
+      h.box(-4,-3,a-2,7,6,3.5,pad,1)
+      h.box(-7,-1,a-2,2,4,3.5,glove,1)
+    }
+    h.box(10,b+1,a-2,5,5,4,glove,1)
+  }
+  h.box(-2,1,-12,8,9,10,ink,2)
+  h.box(-2,-2,-12,7,8,10,glove,2)
+  h.box(-1,-5,-11,7,4,8,pad,1)
+  h.box(0,15,-7,15,6,16,carbon,2)
+  h.box(0,15,-8,15,2,17,brass,1)
+  return h
+}
+const fore=hand(true),rearGrip=hand(false)
+function sleeve(p,[x,y],end) {
+  const {ctx,box,poly}=p
+  const angle=Math.atan2(x-end,501-y)
+  ctx.save()
+  ctx.translate(Math.round(x),Math.round(y))
+  ctx.rotate(angle)
+  poly([-12,-5,12,-5,20,42,28,93,28,190,-29,190,-25,80,-19,47],'#070921')
+  poly([-10,0,10,0,18,48,26,100,25,188,-25,188,-23,85,-17,46],'#222947')
+  poly([-7,0,0,0,-4,55,-20,99,-15,46],'#404a6a')
+  poly([8,13,15,47,20,89,12,63,5,30],'#101637')
+  for(let j=0;j<3;j++){
+    const v=28+j*19
+    poly([-11,v,10,v+5,-6,v+5,-11,v+12],'#0c122f')
+  }
+  poly([-18,54,16,49,20,66,-20,72],'#0c1227')
+  poly([-18,56,16,51,17,58,-19,64],'#3c4a68')
+  box(-13,54,14,11,'#0b1024')
+  box(-12,55,12,8,'#62738a')
+  box(-10,57,8,5,'#171937')
+  box(-12,2,24,17,'#0c1025')
+  box(-11,3,22,12,'#404c6a')
+  box(-9,6,17,7,'#151d38')
+  box(-9,8,9,2,'#68e2ec')
+  box(-11,18,22,2,'#965332')
+  ctx.restore()
+}
+
+export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),view) {
+  const reload=load>=0 && load<(view?.duration||.34)
+  const {type,progress}=reload?{type:0,progress:1}:pose
+  const k=reload?load/view.duration:0,up=view?.direction===-1
+  const swing=sin(PI*k), lock=progress>.84?sin((progress-.84)*PI/.16):0
+  const shift=view?.reduced?0:1
+  const roll=view?.36+.5*swing+.06*kick+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
+  let yaw=-.49, pitch=.09
+  let X=38-type*11+sin(t*1.7)*1.5,Y=110-type*11+cos(t*2)*1.1,Z=132+type*13
+  if(view){
+    // Aim the bore through the same screen ray as the reticle. Increasing
+    // eye relief on wide shots leaves the floor and the hands in view.
+    const dx=aim[0]-135,dy=215-aim[1]
+    yaw=Math.atan2(dx,225)-swing*.26
+    pitch=Math.atan2(dy,Math.hypot(225,dx))+kick*.07+swing*(up?.36:.13)
+    Z=212+type*28+view.tilt*14-kick*9+lock*6
+    X=(55+dx*.37+shift*4*sin(t*2.6)+7*swing)*Z/225
+    Y=(164-type*13+shift*3*cos(t*2.6)+kick*6-(up?30:21)*swing)*Z/225
+  }
   function project(x,y,z) {
     const d=z*cos(pitch)+y*sin(pitch)
     const depth=Z+d*cos(yaw)-x*sin(yaw)
@@ -233,7 +298,28 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t))
   const muzzle=project(0,0,type?98:120)
   const body=project(0,0,15)
   const neon=type?'#ffc151':guns[skin].colors[1]
+  const magPoint=project(-32*sin(roll),32*cos(roll),18)
+  const release=up?.4:.25
+  const pull=up?0:23*smooth((k-.115)/.135)
+  const seat=smooth((k-release)/(up?.24:.48))
+  const offset=k<release?pull:(up?28:54)*(1-seat)
+  const grip=smooth(k/(up?.16:.12))*(1-smooth((k-.7)/.3))
+  const lift=up&&k<release?mix(67,28,smooth((k-.16)/.24)):offset
+  // Reach below the door sill before presenting the fresh magazine.
+  const pocket=up?96*(1-smooth((k-.16)/.23)):
+    86*smooth((k-release)/.14)*(1-smooth((k-.39)/.29))
+  const port=project(-(32+pull)*sin(roll),(32+pull)*cos(roll),18)
   beginModel()
+  if(view){
+    const co=cos(roll),si=sin(roll)
+    const mount=(hand,a,b,c,end,reach=0)=>{
+      const transform=([x,y,z])=>project((a+x*1.18)*co-(b+y*1.2)*si,(a+x*1.18)*si+(b+y*1.2)*co+reach,c+z*1.18)
+      sleeve(p,transform([0,13,0]),end)
+      drawPart(hand,transform,roll)
+    }
+    mount(rearGrip,-8,type?32:25,type?-47:-20,243)
+    mount(fore,mix(type?-23:-15,-12,grip),mix(type?13:4,32+lift,grip),mix(52,19,grip),93-31*grip,pocket*grip)
+  }
   const arcs=[]
   for(const [i,g] of rigs[skin][type].entries()){
     const u=progress<.39?smooth(progress/.39):1-smooth((progress-.39-(i%4)*.047)/.39)
@@ -246,8 +332,15 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t))
     if(g.name==='core') angle+=charge*PI*1.7
     if(g.name==='brake')dz-=kick*8
     if(g.name==='mag' && reload) {
-      if(load<.16)continue
-      dy+=54*(1-smooth((load-.16)/.13))
+      if(up && k>=.16 && k<release){
+        drawPart(g,([x,y,z])=>project(x*cos(roll)-(y+lift)*sin(roll),x*sin(roll)+(y+lift)*cos(roll)+pocket,z),roll)
+      }
+      if(!up && k>=release && k<.39)continue
+      dy+=offset
+      if(!up && k>=.39){
+        dx+=pocket*sin(roll)
+        dy+=pocket*cos(roll)
+      }
     }
     const co=cos(angle),si=sin(angle)
     const transform=([x,y,z])=>project(co*(x+dx)-si*(y+dy),si*(x+dx)+co*(y+dy),z+dz)
@@ -276,13 +369,13 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t))
     p.star(x,y,k,'#fffedd')
     p.light(x,y,28,'#fff3b8cc')
   }
-  return muzzle
+  return {muzzle,magPoint,port}
 }
 
 export function flyingMagazine(p,skin,x,y,u) {
   const mag=rigs[skin][0].find(g=>g.name==='mag')
-  const s=mix(1.8,.48,u)
-  const a=u*PI*2.35+.5, b=u*PI*1.5
+  const s=mix(1.15,.42,u)
+  const a=u*PI*2.35+.67, b=u*PI*1.5
   beginModel()
   drawPart(mag,([i,j,k])=>{
     j-=32;k-=18
@@ -292,4 +385,5 @@ export function flyingMagazine(p,skin,x,y,u) {
   },a)
   composite(p)
   p.light(x,y,24,'#ff4c9c86')
+  p.star(x+4*sin(a),y-4*cos(a),3,'#ffe6a2')
 }

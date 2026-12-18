@@ -42,11 +42,11 @@ export function settings(s) {
 }
 
 const rules=`<div class="rules">
-  <div style="--c:#33edff"><i>▼</i><b>点射</b>点击亮框内的枪手　F / J</div>
-  <div style="--c:#ffc343"><i>Ⅱ</i><b>长按</b>按住，再次合拢时松开　空格</div>
-  <div style="--c:#ff6cc7"><i>➜</i><b>换弹</b>划一下，投出爆破弹匣　W / ↑ / →</div></div>`
+  <div style="--c:#ff6575"><i>＋</i><b>点射</b>准星变红，点枪手　F / J</div>
+  <div style="--c:#ffc343"><i>Ⅱ</i><b>长按</b>合圈按住楼顶，再合圈松开</div>
+  <div style="--c:#ff6cc7"><i>↕</i><b>换弹</b>在枪身上划或下划　↑ / ↓</div></div>`
 export function guide() {
-  return panel(title('击退楼上枪手')+`<p>左右交替，头顶两道光弧合拢时出手。<br>暗弧预告下一拍。漏拍时枪手会还击。</p>`+rules+
+  return panel(title('直升机突袭')+`<p>跟着准星击破楼顶枪手。<br>粉色箭头收紧时，在弹匣处上划或下划。</p>`+rules+
     `<p>终奏时等白线合拢，横扫楼顶四块玻璃。</p>`+primary('play','进入演奏'))
 }
 export function paused(auto,s,hide) {

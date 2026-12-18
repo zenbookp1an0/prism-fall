@@ -4,7 +4,7 @@ import {scenery} from './city.js'
 import {clamp} from './pixel.js'
 import {guns} from './guns.js'
 import {Scene} from './scene.js'
-import {Round,chart,loadSave,saveGame} from './game.js'
+import {Round,chart,loadSave,saveGame,flickDirection} from './game.js'
 import {home} from './ui.js'
 import {hud,shop,settings,guide,paused,results} from './panels.js'
 import {enable,effect,begin,clock,hitSound,stop} from './audio.js'
@@ -30,7 +30,7 @@ function show(screen,message='') {
 function enter(auto) {
   enable(save.mute)
   if(!auto) {
-    save.enemyTaught=true
+    save.heliTaught=true
     saveGame(save)
   }
   game=new Round(auto?0:save.shield,auto,e=>{
@@ -92,7 +92,7 @@ function tapBeat() {
 function action(act) {
   if(act==='back')return back()
   if(act==='play'||act==='demo'||act==='start'){
-    if(act==='start'&&!save.enemyTaught)return show('guide')
+    if(act==='start'&&!save.heliTaught)return show('guide')
     return enter(act==='demo')
   }
   if(act==='sound'){
@@ -174,8 +174,9 @@ canvas.onpointerdown=e=>{
   }
   if(game.auto)return
   canvas.setPointerCapture(e.pointerId)
+  a.mag=scene.mag
   pointers.set(e.pointerId,a)
-  input(t=>game.down(e.pointerId,t,a))
+  input(t=>game.down(e.pointerId,t,a,scene.aim))
 }
 canvas.onpointermove=e=>{
   const a=pointers.get(e.pointerId)
@@ -187,7 +188,7 @@ canvas.onpointermove=e=>{
   input(t=>{
     if(a.swiped && game.plates?.id!==e.pointerId)return
     const index=game.index
-    game.swipe(t,e.pointerId,a.x,b.x)
+    game.swipe(t,e.pointerId,a.x,b.x,flickDirection(a,b,a.mag))
     a.swiped=game.index!==index||!!game.plates
   })
 }
@@ -197,7 +198,7 @@ canvas.onpointercancel=canvas.onpointerup=e=>{
   pointers.delete(e.pointerId)
   input(t=>game.up(e.pointerId,t))
 }
-const keys=['KeyF','KeyJ','Space'],swipes=['KeyW','ArrowRight','ArrowUp']
+const keys=['KeyF','KeyJ','Space'],swipes=['KeyW','ArrowRight','ArrowUp','KeyS','ArrowDown']
 window.onkeydown=e=>{
   if(e.repeat)return
   const code=e.code
@@ -210,7 +211,7 @@ window.onkeydown=e=>{
   if(mode!=='playing')return
   if(keys.includes(code)||swipes.includes(code)) {
     e.preventDefault()
-    input(t=>keys.includes(code)?game.down(code,t):game.swipe(t))
+    input(t=>keys.includes(code)?game.down(code,t):game.swipe(t,0,0,270,code==='KeyS'||code==='ArrowDown'?1:-1))
   }
 }
 window.onkeyup=e=>{

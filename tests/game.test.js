@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {chart,grade,rank,Round,notes,finale,plateStart,enemyPosition} from '../src/game.js'
+import {chart,grade,rank,Round,notes,finale,plateStart,flickDirection,flightTime} from '../src/game.js'
 
 const round=(charges=0)=>new Round(charges,false,()=>{})
 
@@ -84,33 +84,34 @@ test('partial swipe plays only crossed plates, full next swipe clears one floor'
 test('taps need both the visible target and the correct beat',()=>{
   const g=round()
   const t=g.next.time
-  const [x,y]=enemyPosition(0)
-  g.down(1,t,{x:x+26,y})
-  g.down(1,t-.11,{x,y})
+  const aim=[110,166,.85]
+  g.down(1,t,{x:87,y:228},aim)
+  g.down(1,t-.11,{x:110,y:166},aim)
   assert.equal(g.index,0)
-  g.down(1,t,{x:x+15,y:y+20})
+  g.down(1,t,{x:110,y:182},aim)
   assert.equal(g.index,1)
   assert.equal(g.counts.PERFECT,1)
 })
 
-test('each beat switches sides without shifting vertically, even after a miss',()=>{
-  for(let i=1;i<finale;i++){
-    const [x,y]=enemyPosition(i)
-    const [prevX,prevY]=enemyPosition(i-1)
-    assert.equal(prevY,y)
-    assert.ok(Math.abs(prevX-x)>75)
+test('a vertical swipe must start on the gun, and its direction reaches the animation',()=>{
+  const mag=[175,399]
+  const start={x:167,y:385}
+  assert.equal(flickDirection({x:113,y:170},start,mag),0)
+  assert.equal(flickDirection(start,{x:223,y:385},mag),0)
+  assert.equal(flickDirection(start,{x:168,y:393},mag),0)
+  for(const sign of [-1,1]){
+    const events=[]
+    const g=new Round(0,false,e=>events.push(e))
+    g.index=notes.findIndex(n=>n.type==='swipe')
+    const t=g.next.time
+    g.swipe(t,1,0,0,0)
+    assert.equal(events.length,0)
+    const direction=flickDirection(start,{x:170,y:385+sign*22},mag)
+    g.swipe(t,1,0,0,direction)
+    assert.equal(events[0].direction,sign)
+    assert.equal(flightTime(events[0]),.62)
+    assert.equal(g.hits,2)
   }
-  const g=round()
-  const t=notes[1].time
-  g.tick(t)
-  assert.equal(g.counts.MISS,1)
-  const [x,y]=enemyPosition(1)
-  g.down(2,t,{x:enemyPosition(0)[0],y})
-  g.down(2,t,{x,y:y-65})
-  assert.equal(g.index,1)
-  g.down(2,t,{x,y})
-  assert.equal(g.hits,1)
-  assert.equal(g.combo,1)
 })
 
 test('the thrown magazine does double damage but scores only once',()=>{
@@ -130,10 +131,10 @@ test('cannon fire chips away during contact without farming combo or replaying p
   const g=new Round(0,false,e=>events.push(e))
   g.index=notes.findIndex(n=>n.type==='hold')
   const n=g.next
-  const [x,y]=enemyPosition(g.index)
-  g.down(1,n.time,{x:0,y:400})
+  const aim=[135,199]
+  g.down(1,n.time,{x:0,y:400},aim)
   assert.equal(g.hold,null)
-  g.down(1,n.time,{x,y})
+  g.down(1,n.time,{x:135,y:199},aim)
   g.tick(n.time+.45)
   g.tick(n.time+.45)
   assert.equal(events.length,4)

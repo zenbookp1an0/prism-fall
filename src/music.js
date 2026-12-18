@@ -1,5 +1,5 @@
 import { Frequency } from 'tone'
-import { chart,notes } from './game.js'
+import { chart,notes,flightTime } from './game.js'
 import { random,clamp } from './pixel.js'
 
 export const rate=32000
@@ -113,10 +113,10 @@ export function accents(event) {
   const {note:n,count,result,collapse}=event
   if(result==='MISS')return n.type==='plate'?[]:[['blast',null,.15,0],['latch',null,.19,.14]]
   const mag=n.type==='swipe'||n.type==='plate'
-  const flight=mag?.286:event.pulse?.033:.084
+  const flight=flightTime(event)
   const list=[['glass',null,collapse?.19:event.pulse?.055:.106,flight]]
   if(collapse||mag)list.push(['boom',null,.28,flight])
-  if(mag)list.push(['latch',null,.32,0],['latch',null,.32,.22])
+  if(n.type==='swipe')list.push(['latch',null,.32,event.direction===1?.035:.095],['latch',null,.32,.19])
   if(event.pulse) {
     list.push(['blast',null,.24,0])
     if(event.pulse===1)list.push(['flux',null,.087,0],['latch',null,.18,.06])

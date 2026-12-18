@@ -6,9 +6,15 @@ export const notes=chart.notes
 export const finale=notes.findIndex(n=>n.type==='plate')
 export const plateStart=notes[finale].time-1.45
 export const plateX=[78,116,154,192]
-// Keep both ledges level and reachable while the camera moves behind them.
-export const enemyPosition=index=>[index%2?183:87,228]
-const withinTarget=(point,[x,y])=>Math.hypot(point.x-x,point.y-y)<=25
+export function flickDirection(start,end,[x,y]) {
+  const dx=end.x-start.x,dy=end.y-start.y
+  if(Math.abs(dy)<12 || Math.abs(dy)<Math.abs(dx))return 0
+  // The contact can start on the magazine, receiver or forward grip.
+  if(Math.hypot((start.x-x)/49,(start.y-y+16)/54)>1)return 0
+  return Math.sign(dy)
+}
+export const flightTime=e=>e.note.type==='swipe'?.62:e.note.type==='plate'?.286:e.pulse?.033:.084
+const reloads=notes.filter(n=>n.type==='swipe')
 const power=n=>n.type==='hold'?3:n.type==='swipe'?2:1
 const total=notes.slice(0,finale).reduce((sum,n)=>sum+power(n),0)
 export const grade=error=>Math.abs(error)<=.050001?'PERFECT':Math.abs(error)<=.105001?'GREAT':'MISS'
@@ -50,10 +56,14 @@ export class Round {
     }
   }
 
-  down(id,t,point) {
+  down(id,t,point,aim) {
     const n=this.next
     if(!n || this.hold || grade(t-n.time)==='MISS')return
-    if(point && !withinTarget(point,enemyPosition(this.index)))return
+    if(point){
+      if(!aim)return
+      const [x,y,s]=aim
+      if(Math.hypot(point.x-x,point.y-y-(s?8*s:0))>(s?21:25))return
+    }
     if(n.type==='tap')this.finish(grade(t-n.time),t)
     else if(n.type==='hold'){
       this.hold={id,error:Math.abs(t-n.time)}
@@ -68,11 +78,11 @@ export class Round {
     }
     if(this.plates?.id===id) this.release(t)
   }
-  swipe(t,id=0,from=0,to=270) {
+  swipe(t,id=0,from=0,to=270,direction=-1) {
     const n=this.next
     if(!n || this.hold)return
     const hit=grade(t-n.time)
-    if(n.type==='swipe' && hit!=='MISS')this.finish(hit,t)
+    if(n.type==='swipe' && direction && hit!=='MISS')this.finish(hit,t,4,direction)
     if(n.type!=='plate') return
     if(!this.plates && hit!=='MISS') this.plates={id,hit,at:t,mask:0}
     const action=this.plates
@@ -104,7 +114,7 @@ export class Round {
       else break
     }
   }
-  finish(result,t,count=4) {
+  finish(result,t,count=4,direction) {
     const n=this.next
     const before=this.cleared
     if(result==='MISS' && this.charges) {
@@ -130,7 +140,8 @@ export class Round {
         this.coins+=3
       }
     }
-    this.fire({note:n,index:this.index-1,result,time:t,count,collapse:this.cleared>before,cleared:this.cleared,combo:this.combo})
+    if(n.type==='swipe')direction??=reloads.indexOf(n)%2?1:-1
+    this.fire({note:n,index:this.index-1,result,time:t,count,direction,collapse:this.cleared>before,cleared:this.cleared,combo:this.combo})
   }
 }
 

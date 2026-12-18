@@ -1,8 +1,9 @@
 import {pen,clamp,logo,letters,jewel,ice,rose,random,mix} from './pixel.js'
 import {city,glassTower,camera,step} from './city.js'
 import {guns,weapon,weaponState,ring,flyingMagazine,electric} from './guns.js'
-import {chart} from './game.js'
-import {target,targets} from './targets.js'
+import {chart,notes,flightTime} from './game.js'
+import {target,targets,sight} from './targets.js'
+import {cabin} from './cabin.js'
 import {guard,shatter,counterfire} from './guards.js'
 
 const rnd=random(983)
@@ -27,6 +28,12 @@ function note(p,x,y) {
   p.box(x+4,y-5,2,3,'#ffffff')
 }
 
+// The ejected magazine hits the visible near-left rim of the ground platform.
+function landing(cam) {
+  const a=cam.yaw
+  return cam.project(-43*Math.cos(a)+17*Math.sin(a),43*Math.sin(a)+17*Math.cos(a),1)
+}
+
 export class Scene {
   constructor(canvas) {
     this.p=pen(canvas.getContext('2d',{alpha:false}))
@@ -39,8 +46,8 @@ export class Scene {
     this.shots=[]
     this.feedback=null
     this.aim=[135,226]
-    this.looking=[135,226]
-    this.reload=-2
+    this.mag=[165,404]
+    this.reload={time:-2,duration:.4}
     this.shake=0
     this.sinking=null
     this.remaining=24
@@ -68,19 +75,24 @@ export class Scene {
   fire(e) {
     if(!e.pulse)this.feedback=e
     if(e.result==='MISS'){
-      if(e.note.type!=='plate')this.shots.push({...e,flight:.082})
+      if(e.note.type==='tap')this.shots.push({...e,flight:.082})
       return
     }
-    const mag=e.note.type==='swipe'||e.note.type==='plate'
-    if(mag)this.reload=e.time
-    const flight=mag?.286:e.pulse?.033:.084
-    this.shots.push({...e,mag,flight})
+    const mag=e.note.type==='swipe'
+    const shot={...e,mag,flight:flightTime(e)}
+    if(mag){
+      // Compress the swap for a sixteenth-note follow-up, never the flight.
+      shot.duration=clamp(notes[e.index+1].time-e.time-.035,.16,.47)
+      shot.eject=shot.duration*(e.direction===-1?.4:.25)
+      this.reload=shot
+    }
+    this.shots.push(shot)
   }
   burst(x,y,e,gun) {
     const perfect=e.result!=='GREAT'
     const final=e.collapse&&this.levels===1
-    const count=final?640:e.collapse?146:e.pulse?22:e.mag?104:perfect?48:25
-    const palette=[...ice,...rose,'#ffffff','#ffd890',guns[gun].colors[1]]
+    const count=final?640:e.collapse?146:e.pulse?22:e.mag?122:perfect?48:25
+    const palette=e.mag?['#ff6b38','#ff394f','#ffcd58','#fff9cc','#e486ff']:[...ice,...rose,'#ffffff','#ffd890',guns[gun].colors[1]]
     this.shake=Math.max(this.shake,final?4:e.pulse?1.1:perfect?2.25:1.3)
     const at=e.time+e.flight
     if(!e.pulse)this.freeze=at+(perfect?.04:.032)
@@ -131,17 +143,19 @@ export class Scene {
       this.sinking=null
     }
     const h=step*(this.levels-(sink===1?0:sink))
-    const cam=camera(freeze?this.freeze-.034:t,h,chart.camera)
+    const cam=camera(freeze?this.freeze-.034:t,h,chart.camera,reduced)
     this.aim=target(cam,h,g.index)
-    const fxAge=fx?t-fx.time:1
-    const look=fxAge<.085?target(cam,h,fx.index):this.aim
-    this.looking=this.looking.map((v,i)=>mix(v,look[i],clamp(dt*17)))
+    const look=sight(cam,h,g,t)
+    const firing=fx && fx.note.type==='tap' && fx.result!=='MISS' && t-fx.time<.044
+    const barrel=firing?target(cam,h,fx.index):look
     let kick=0
     this.wall.impacts.length=0
     for(const s of this.shots){
       if(!s.hit && t-s.time>=s.flight && s.result!=='MISS' && s.note.type!=='plate'){
-        const [x,y]=target(cam,h,s.index)
-        s.pane={x:mix(x,135,.62),y:y+(s.pulse?12*Math.sin(s.pulse*2):5),radius:s.mag||s.collapse?21:12}
+        const [x,y,scale]=target(cam,h,s.index)
+        const [u,v]=cam.project(0,0,h)
+        s.pane=s.mag?{x:landing(cam)[0]+17,y:landing(cam)[1]-8,radius:33}:
+          {x:mix(x,u,.18),y:scale?y+27*scale+4:v+(s.pulse?8*Math.sin(s.pulse*2):3),radius:s.collapse?21:13}
         this.wall.impacts.push(s.pane)
       }
       if(!s.mag&&s.result!=='MISS')kick=Math.max(kick,clamp(1-(t-s.time)/.135)*(s.pulse?.46:1))
@@ -154,7 +168,11 @@ export class Scene {
     ctx.restore()
     const tint=guns[gun].colors[1]
     const pose=weaponState(t)
-    const muzzle=weapon(p,gun,t,this.looking,reduced?kick*.3:kick,t-this.reload,charge,pose)
+    cabin(p,t,cam.tilt,reduced)
+    const load=t-this.reload.time
+    const {muzzle,magPoint,port}=weapon(p,gun,t,barrel,reduced?kick*.3:kick,load,charge,pose,
+      {reduced,tilt:cam.tilt,direction:this.reload.direction,duration:this.reload.duration})
+    this.mag=magPoint
     if(g.hold) {
       const [x,y]=this.aim,[u,v]=muzzle
       for(let j=-2;j<=2;j++)line(u+j,v,x+j,y,j===0?'#fffdf2':'#ffb542bb')
@@ -172,23 +190,26 @@ export class Scene {
     this.shots=this.shots.filter(s=>{
       const age=t-s.time
       const progress=clamp(age/s.flight)
-      const [x,y]=target(cam,h,s.index)
-      const enemy=!s.pulse && s.note.type!=='plate'
-      if(enemy && progress<1)guard(p,x,y,'#ff5365',1,Math.round(progress*2))
+      const pos=s.mag?landing(cam):target(cam,h,s.index)
+      const [x,y]=pos
+      const enemy=s.note.type==='tap'
+      if(enemy && progress<1)guard(p,pos,1,Math.round(progress*2))
       if(s.result==='MISS'){
-        counterfire(p,x,y,age)
+        counterfire(p,pos,age)
         return age<.34
       }
-      s.origin??=muzzle
+      if(s.mag && age<s.eject)return true
+      s.origin??=s.mag?port:muzzle
       const [u,v]=s.origin
       if(progress<1) {
         if(s.mag){
-          const path=k=>[mix(181,x,k)-Math.sin(k*Math.PI)*78,mix(435,y,k)-Math.sin(k*Math.PI)*80]
-          for(let j=1;j<8;j++){
-            const f=clamp(progress-j*.029)
-            line(...path(f),...path(f+.029),j>4?'#ff6eae99':'#ffb4e1')
+          const q=clamp((age-s.eject)/(s.flight-s.eject))
+          const path=k=>[mix(u,x,k)-Math.sin(k*Math.PI)*43,mix(v,y,k)-4*k*(1-k)*(s.direction===-1?103:57)]
+          for(let j=1;j<=7;j++){
+            const f=clamp(q-j*.026)
+            line(...path(f),...path(Math.min(q,f+.026)),j>4?'#ff6eae99':'#ffb4e1')
           }
-          flyingMagazine(p,gun,...path(progress),progress)
+          flyingMagazine(p,gun,...path(q),q)
         } else {
           const bx=mix(u,x,progress),by=mix(v,y,progress)
           const tail=clamp(progress-(tier?.84:.56))
@@ -204,7 +225,18 @@ export class Scene {
         s.hit=true
         this.burst(x,y,s,gun)
       }
-      if(enemy)shatter(p,x,y,elapsed)
+      if(enemy)shatter(p,x,y+9*pos[2],elapsed)
+      if(s.mag && elapsed<.32){
+        const k=elapsed/.32
+        light(x,y,60*(1-k),'#ff7526db')
+        star(x,y,30*(1-k),'#fff18b')
+        for(let j=0;j<3;j++){
+          const a=clamp(k*1.4-j*.18)
+          if(a===0||a===1)continue
+          const [u,v]=cam.project(0,0,h*a)
+          ring(p,u,v,58-16*a,j?'#ff8f35':'#fff392',.32)
+        }
+      }
       if(elapsed<.033)cracks(p,x,y,s.collapse?60:32,.55+cam.tilt*.25)
       if(s.pane && elapsed<.135) {
         const {x:u,y:v}=s.pane
@@ -226,7 +258,7 @@ export class Scene {
       }
       if(!s.pulse && elapsed<.33) {
         const c=s.note.pitch.replace('b','♭')
-        const px=x+(x>135?45:-45), py=y-23-elapsed*65
+        const px=clamp(x+(x>135?45:-45),32,238), py=y-23-elapsed*65
         letters(p,c,px,py+1,'#111537',2)
         letters(p,c,px,py,'#ffffda',2)
       }
@@ -271,14 +303,14 @@ export class Scene {
       letters(p,msg,135,149,'#e3ffff',3,3,.6)
       letters(p,g.cleared+'/24 FLOORS',135,179,'#87ffff',1,2)
     }
-    targets(p,g,t,cam,h,hide,this.shots)
+    targets(p,g,t,cam,h,hide,this.shots,look,this.mag)
     if(!hide){
       const accent=pose.type?'#ffcf6c':tint
       box(0,429,118,51,p.ramp(429,51,['#050a2300','#060a23e6']))
       letters(p,pose.type?'CANNON':'RIFLE',45,447,accent,2,1,.5)
       const bars=10
       for(let i=0;i<bars;i++){
-        const fill=pose.type?charge*bars>i:t-this.reload>.31||i<(t-this.reload)*bars/.31
+        const fill=pose.type?charge*bars>i:load>this.reload.duration||i<load*bars/this.reload.duration
         box(12+i*7,466,5,4,fill?accent:'#333857')
       }
       box(0,478,270*clamp(t/chart.duration),2,accent)

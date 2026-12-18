@@ -4,19 +4,24 @@ const sin=Math.sin, cos=Math.cos
 export const step=7
 export const tower=[ [5,36], [10,32], [15,27], [19,23], [22,18], [24,13] ]
 
-export function camera(time,h,shots) {
+export const orbit=t=>.59+t*.164+smooth((t-41)/10)*1.8
+export const roofWidth=h=>tower.find(([limit])=>h<=limit*step)[1]
+
+export function camera(time,h,shots,reduced=false) {
   let yaw=.59+sin(time*.34)*.08, tilt=.052, dist=222, y=238, focus=85
   if(shots) {
-    const fly=smooth((time-1.6)/4.5)
+    const fly=smooth((time-.45)/1.66)
     const last=shots.findLastIndex(s=>time>=s[0])
     const a=shots[last], b=shots[last+1]||a
     const t=a===b?0:smooth((time-a[0])/(b[0]-a[0]))
     tilt=mix(a[1],b[1],t)
     dist=mix(a[2],b[2],t)
-    yaw=.59+time*.164+smooth((time-41)/10)*1.8
-    y=mix(301,201,fly)+smooth((tilt-.63)/.6)*21
-    dist*=mix(.79,.88,fly)
-    focus=mix(85, h-Math.min(20,h*.21)*(1-smooth(tilt)),fly)
+    yaw=orbit(time)
+    tilt=mix(tilt,Math.max(.32,tilt),fly)
+    const bob=reduced?0:3.1*sin(time*2.6)+.65*sin(time*11)
+    y=mix(301,210,fly)+smooth((tilt-.63)/.6)*12+bob
+    dist=mix(dist*.79,Math.min(dist*.88,115+Math.max(0,roofWidth(h)-13)*1.8),fly)
+    focus=mix(85,h-Math.min(10,h*.18)*(1-smooth(tilt)),fly)
   }
   const C=cos(yaw), S=sin(yaw), V=cos(tilt), U=sin(tilt), focal=257
   const project=(x,z,high)=>{
@@ -262,7 +267,7 @@ export function glassTower(p,cam,time,levels,sink,charge,tier,damage,wall) {
     p.light(tx,ty,35,'#d143ff93')
     return [tx,ty]
   }
-  const crown=levels===24
+  const crown=levels===24 && cam.tilt<.26
   let roof
   for(let n=1;n<=levels;n++){
     const [bound,w]=tower.find(([limit])=>limit>=n)

@@ -1,68 +1,83 @@
-import {letters,clamp,ice,rose,jewel} from './pixel.js'
-import {notes,plateStart,plateX,enemyPosition} from './game.js'
+import {letters,clamp,ice,rose,jewel,mix,smooth} from './pixel.js'
+import {notes,plateStart,plateX} from './game.js'
 import {ring} from './guns.js'
 import {guard} from './guards.js'
+import {orbit,roofWidth} from './city.js'
 
 const gold=['#fff6cb','#ffcb4d','#dd6b1d']
-const colors={tap:ice,swipe:rose,hold:gold,plate:rose}
+// Fix a spawn to the roof in world space using the camera heading on its beat.
+// The hero, input test, and projectile all use this same projected visor.
 export function target(cam,h,index) {
-  if(notes[index] && notes[index].type!=='plate')return enemyPosition(index)
-  return cam.project(0,0,h).slice(0,2)
+  const n=notes[index]
+  if(n?.type!=='tap')return cam.project(0,0,h).slice(0,2)
+  const w=roofWidth(h),a=orbit(n.time)
+  const side=(index%2?1:-1)*w*.78, near=w*.38
+  const [x,y,depth]=cam.project(side*Math.cos(a)+near*Math.sin(a),near*Math.cos(a)-side*Math.sin(a),h)
+  const scale=clamp(106/depth,.64,1.02)*(1-.23*smooth((cam.tilt-.5)/.67))
+  return [x,y-27*scale,scale]
+}
+
+export function sight(cam,h,g,t) {
+  const i=g.index,n=g.next
+  const dest=target(cam,h,i)
+  if(!n || n.type==='plate' || g.hold)return dest
+  const prev=notes[i-1]
+  const start=Math.max(prev?prev.time+(prev.duration||0)+.06:0,n.time-.72)
+  const from=prev?target(cam,h,i-1):[172,254]
+  const k=smooth((t-start)/(n.time-.05-start))
+  return [mix(from[0],dest[0],k),mix(from[1],dest[1],k)-Math.sin(k*Math.PI)*9]
 }
 function label(p,s,x,y,c) {
   const w=s.length*6+10
   p.box(x-w/2,y-2,w,11,'#040723eb')
   letters(p,s,x,y,c)
 }
-
-// Only the soldier is touchable. Both countdowns stay above the thumb, even
-// while a cannon hold covers the active soldier and the other side is loading.
-function cue(p,x,y,type,remain,active,holding,hide) {
-  const [light,main]=colors[type]
-  const {box,line,poly}=p
-  const cy=y-70
-  const r=18+Math.round(19*Math.sqrt(remain))
-  const c=remain===0?'#ffffff':main
-  const arc=(radius,color)=>ring(p,x,cy,radius,color,1,Math.PI,2*Math.PI)
-  arc(16,'#060820')
-  arc(17,main)
-  arc(18,main)
-  arc(r+2,'#0a0b33')
-  arc(r+1,c)
-  arc(r,active?light:main)
-  if(active)arc(r-1,c)
+function crosshair(p,[x,y],locked) {
+  const c=locked?'#ff263d':'#ecffff'
+  if(locked)p.light(x,y,17,'#ff133fdb')
   for(const d of [-1,1]){
-    box(x+d*r-1,cy-1,3,3,light)
-    line(x+d*18,cy+1,x,cy+13,'#070722')
-    line(x+d*18,cy+2,x,cy+14,main)
-  }
-  const word=holding?'LIFT':type==='swipe'?'FLICK':type==='hold'?'HOLD':'TAP'
-  if(!hide){
-    box(x-17,cy-9,35,13,'#050924')
-    if(active)box(x-16,cy-8,33,11,c)
-    letters(p,word,x,cy-6,active?'#040927':light)
-  }else {
-    box(x-11,cy-9,23,13,'#070929ec')
-    if(type==='swipe'){
-      for(const a of [-6,1])poly([x+a-2,cy-7,x+a+2,cy-7,x+a+7,cy-2,x+a+2,cy+3,x+a-2,cy+3,x+a+3,cy-2],main)
-    }else if(holding||type==='tap') {
-      const d=holding?-1:1
-      poly([x-7,cy-2-4*d,x+7,cy-2-4*d,x,cy-2+5*d],main)
-    }else for(const a of [-4,1])box(x+a,cy-7,3,10,main)
-  }
-  if(active){
-    line(x,cy+14,x,cy+30,main)
-    poly([x-9,cy+25,x+9,cy+25,x,cy+36],'#050924')
-    poly([x-8,cy+25,x+8,cy+25,x,cy+34],c)
-    for(const dx of [-1,1])for(const dy of [-1,1]){
-      const a=x+dx*(22+Math.round(6*remain)),b=y+dy*(22+Math.round(6*remain))
-      box(a-(dx>0?8:0),b-1,9,3,'#060820')
-      box(a-1,b-(dy>0?8:0),3,9,'#060820')
-      box(a-(dx>0?9:0),b-(dy>0?1:0),10,2,c)
-      box(a-(dx>0?1:0),b-(dy>0?9:0),2,10,c)
-      box(a-1,b-1,3,3,light)
+    p.box(x+(d<0?-16:6),y-1,11,3,'#060822')
+    p.box(x-1,y+(d<0?-16:6),3,11,'#060822')
+    p.line(x+d*7,y,x+d*15,y,c)
+    p.line(x,y+d*7,x,y+d*15,c)
+    if(locked)for(const f of [-1,1]){
+      p.box(x+10*d-2,y+11*f-1,5,2,c)
+      p.box(x+11*d-1,y+10*f-2,2,5,c)
     }
   }
+  p.box(x-1,y-1,3,3,locked?'#ff1936':'#59f6ff')
+  p.box(x,y,1,1,'#fff9cc')
+}
+
+function core(p,[x,y],remain,holding,hide) {
+  const c=remain<=.05?'#fffde5':'#ffc431'
+  const r=17+Math.round(clamp((remain-.05)/.81)*25)
+  for(const a of [16,r]){
+    ring(p,x,y,a+1,'#120d25')
+    ring(p,x,y,a,c)
+    ring(p,x,y,a-1,'#fff7bd')
+  }
+  for(const d of [-1,1])p.box(x+d*r-2,y-2,4,4,c)
+  // Release timing remains visible above a held finger.
+  if(!hide)label(p,holding?'LIFT':'HOLD',x,y-57,'#ffe88a')
+  if(holding){
+    p.box(x-25,y-46,51,5,'#120d25')
+    const w=Math.round(clamp(remain)*23)
+    p.box(x-w-1,y-45,w*2+3,3,c)
+  }
+}
+function reloadCue(p,[x,y],wait,hide) {
+  const c=wait<=.065?'#ffffff':'#ff55af'
+  p.light(x,y,35,'#ff22857d')
+  for(const d of [-1,1]){
+    const v=y+d*(20+18*clamp(wait/.6))
+    for(let k=0;k<2;k++){
+      const a=v+d*k*7
+      p.poly([x-11,a,x,a+7*d,x+11,a,x+11,a-4*d,x,a+3*d,x-11,a-4*d],k?c:'#ff429d')
+    }
+    p.box(x+d*17-1,y-12,3,24,c)
+  }
+  if(!hide)label(p,'FLICK',x-39,y-3,c)
 }
 
 function finale(p,g,t,y,hide) {
@@ -92,33 +107,32 @@ function finale(p,g,t,y,hide) {
   if(!hide&&n&&!smashed)label(p,'SWEEP',135,y-65,'#fffff1')
 }
 
-export function targets(p,g,t,cam,h,hide,shots) {
+export function targets(p,g,t,cam,h,hide,shots,look,mag) {
   if(t>=plateStart)return finale(p,g,t,cam.project(0,0,h)[1],hide)
   for(let i=g.index+1;i>=g.index;i--){
     const n=notes[i]
-    if(!n || n.time-t>1.1 || n.type==='plate')continue
-    const [x,y]=enemyPosition(i)
-    const active=i===g.index, holding=active&&g.hold
+    if(!n || n.time-t>1.05 || n.type==='plate')continue
+    const pos=target(cam,h,i),[x,y]=pos
+    const active=i===g.index,holding=active&&g.hold
     const wait=n.time-t+(holding?n.duration:0)
-    const remain=clamp((wait-.05)/((holding?n.duration:1.1)-.05))
-    const main=colors[n.type][1]
-    p.ctx.globalAlpha=active?1:.68
-    // Let the outgoing soldier take the shot before the next one occupies
-    // this ledge. Its cue already previews the beat during the explosion.
-    const old=shots.findLast(s=>s.index===i-2&&!s.pulse)
-    const age=old?t-old.time-old.flight:1
-    const rise=active?1:clamp(Math.min(age-.065,1.1-wait)/.1)
-    if(age>=0 && rise>0){
-      const aim=holding?1:clamp((.38-wait)/.23)
-      p.light(x,y,36,main+(active?'9b':'47'))
-      guard(p,x,y,main,aim,holding?Math.round(3*((t-n.time)*8%1)):0,rise)
-      if(active&&!holding&&wait<.08){
-        const u=x+(x<135?26:-26)
-        p.star(u,y+2,6,'#ffda8a')
-        p.light(u,y+2,12,'#ff5625c0')
-      }
+    if(n.type==='swipe'){
+      if(active||wait<.58)reloadCue(p,mag,wait,hide)
+      continue
     }
-    cue(p,x,y,n.type,remain,active,holding,hide)
-    p.ctx.globalAlpha=1
+    if(n.type==='hold'){
+      if(active)core(p,pos,wait,holding,hide)
+      else if(wait<.62)label(p,'II',x,y-46,gold[1])
+      continue
+    }
+    const old=shots.findLast(s=>s.index===i-2&&s.note.type==='tap')
+    const age=old?t-old.time-old.flight:1
+    const rise=active?1:clamp(Math.min(age-.06,1.05-wait)/.115)
+    if(age>=0 && rise>0)guard(p,pos,clamp((.38-wait)/.23),0,rise)
+    const c=active?(wait<=.05?'#ff3149':'#ffdf92'):'#68dffc'
+    p.poly([x-6,y-23,x+6,y-23,x,y-16],'#060522')
+    p.poly([x-5,y-23,x+5,y-23,x,y-18],c)
   }
+  const fired=shots.findLast(s=>s.note.type==='tap' && s.result!=='MISS' && t-s.time<.064)
+  if(fired)crosshair(p,target(cam,h,fired.index),true)
+  else if(g.next?.type==='tap' && g.next.time-t<=1.05)crosshair(p,look,g.next.time-t<=.05)
 }
