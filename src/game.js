@@ -6,7 +6,9 @@ export const notes=chart.notes
 export const finale=notes.findIndex(n=>n.type==='plate')
 export const plateStart=notes[finale].time-1.45
 export const plateX=[78,116,154,192]
-export const withinTarget=(point,target)=>Math.hypot(point.x-target[0],point.y-target[1])<=25
+// Keep both ledges level and reachable while the camera moves behind them.
+export const enemyPosition=index=>[index%2?183:87,228]
+const withinTarget=(point,[x,y])=>Math.hypot(point.x-x,point.y-y)<=25
 const power=n=>n.type==='hold'?3:n.type==='swipe'?2:1
 const total=notes.slice(0,finale).reduce((sum,n)=>sum+power(n),0)
 export const grade=error=>Math.abs(error)<=.050001?'PERFECT':Math.abs(error)<=.105001?'GREAT':'MISS'
@@ -48,10 +50,10 @@ export class Round {
     }
   }
 
-  down(id,t,point,target) {
+  down(id,t,point) {
     const n=this.next
     if(!n || this.hold || grade(t-n.time)==='MISS')return
-    if(point && (!target || !withinTarget(point,target)))return
+    if(point && !withinTarget(point,enemyPosition(this.index)))return
     if(n.type==='tap')this.finish(grade(t-n.time),t)
     else if(n.type==='hold'){
       this.hold={id,error:Math.abs(t-n.time)}

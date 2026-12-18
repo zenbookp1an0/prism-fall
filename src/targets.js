@@ -1,77 +1,68 @@
-import {letters,clamp,ice,rose,jewel,mix,smooth} from './pixel.js'
-import {notes,plateStart,plateX} from './game.js'
+import {letters,clamp,ice,rose,jewel} from './pixel.js'
+import {notes,plateStart,plateX,enemyPosition} from './game.js'
 import {ring} from './guns.js'
-import {step,tower} from './city.js'
+import {guard} from './guards.js'
 
 const gold=['#fff6cb','#ffcb4d','#dd6b1d']
 const colors={tap:ice,swipe:rose,hold:gold,plate:rose}
-const points=[[-1,.48],[0,.02],[1,.49],[0,.99],[-1,.53],[0,.07],[1,.5],[0,.97]]
-// Follow the visible upper storeys. As the camera pitches down the same pattern
-// travels across the roof, keeping the next beat close to the actual impact.
 export function target(cam,h,index) {
-  const [x,y]=cam.project(0,0,h)
-  const n=notes[index]
-  if(!n||n.type==='plate')return [x,y]
-  const [a,b]=points[index%points.length]
-  const depth=smooth((cam.tilt-.42)/.66)
-  const level=Math.max(1,h/step-2-6*b)
-  const width=tower.find(([bound])=>level<=bound)[1]*257/cam.dist
-  const spread=clamp(width*.83,24,56)
-  const extent=clamp(257*h/cam.dist*.75,54,96)
-  return [Math.round(x+a*spread),Math.round(y+mix(11+b*extent,(b-.5)*spread*1.5,depth))]
-}
-function disc(p,x,y,r,c){
-  for(let j=-r;j<=r;j++){
-    const dx=Math.round(Math.sqrt(r*r-j*j))
-    p.box(x-dx,y+j,dx*2+1,1,c)
-  }
+  if(notes[index] && notes[index].type!=='plate')return enemyPosition(index)
+  return cam.project(0,0,h).slice(0,2)
 }
 function label(p,s,x,y,c) {
   const w=s.length*6+10
   p.box(x-w/2,y-2,w,11,'#040723eb')
   letters(p,s,x,y,c)
 }
-function reticle(p,n,i,pos,t,order,holding,hide) {
-  const [x,y]=pos
-  const [light,main,dark]=colors[n.type]
-  const dt=n.time-t, span=holding?n.duration:.87
-  const remain=clamp((dt+(holding?n.duration:0))/span)
-  const r=holding?20:order===0?15:12
-  const radius=r+Math.round((holding?24:25)*remain)
-  const bright=remain*span<.106
-  const {ctx,box,poly}=p
-  ctx.save()
-  ctx.globalAlpha=order===0?1:order===1?.77:.42
-  p.light(x,y,r+11,main+'94')
-  if(!holding){
-    disc(p,x,y,r+2,'#080a2b')
-    disc(p,x,y,r,dark)
-    disc(p,x,y,r-3,'#070d2dee')
+
+// Only the soldier is touchable. Both countdowns stay above the thumb, even
+// while a cannon hold covers the active soldier and the other side is loading.
+function cue(p,x,y,type,remain,active,holding,hide) {
+  const [light,main]=colors[type]
+  const {box,line,poly}=p
+  const cy=y-70
+  const r=18+Math.round(19*Math.sqrt(remain))
+  const c=remain===0?'#ffffff':main
+  const arc=(radius,color)=>ring(p,x,cy,radius,color,1,Math.PI,2*Math.PI)
+  arc(16,'#060820')
+  arc(17,main)
+  arc(18,main)
+  arc(r+2,'#0a0b33')
+  arc(r+1,c)
+  arc(r,active?light:main)
+  if(active)arc(r-1,c)
+  for(const d of [-1,1]){
+    box(x+d*r-1,cy-1,3,3,light)
+    line(x+d*18,cy+1,x,cy+13,'#070722')
+    line(x+d*18,cy+2,x,cy+14,main)
+  }
+  const word=holding?'LIFT':type==='swipe'?'FLICK':type==='hold'?'HOLD':'TAP'
+  if(!hide){
+    box(x-17,cy-9,35,13,'#050924')
+    if(active)box(x-16,cy-8,33,11,c)
+    letters(p,word,x,cy-6,active?'#040927':light)
   }else {
-    ring(p,x,y,r+1,'#1a0b19')
-    ring(p,x,y,r-2,'#1a0b19')
+    box(x-11,cy-9,23,13,'#070929ec')
+    if(type==='swipe'){
+      for(const a of [-6,1])poly([x+a-2,cy-7,x+a+2,cy-7,x+a+7,cy-2,x+a+2,cy+3,x+a-2,cy+3,x+a+3,cy-2],main)
+    }else if(holding||type==='tap') {
+      const d=holding?-1:1
+      poly([x-7,cy-2-4*d,x+7,cy-2-4*d,x,cy-2+5*d],main)
+    }else for(const a of [-4,1])box(x+a,cy-7,3,10,main)
   }
-  ring(p,x,y,r,bright?'#ffffff':main)
-  ring(p,x,y,r-1,light)
-  if(!order || dt<.41){
-    ring(p,x,y,radius+1,'#121131ec')
-    ring(p,x,y,radius,order?main:bright?'#ffffff':light)
-    if(!order)ring(p,x,y,radius-1,main)
+  if(active){
+    line(x,cy+14,x,cy+30,main)
+    poly([x-9,cy+25,x+9,cy+25,x,cy+36],'#050924')
+    poly([x-8,cy+25,x+8,cy+25,x,cy+34],c)
+    for(const dx of [-1,1])for(const dy of [-1,1]){
+      const a=x+dx*(22+Math.round(6*remain)),b=y+dy*(22+Math.round(6*remain))
+      box(a-(dx>0?8:0),b-1,9,3,'#060820')
+      box(a-1,b-(dy>0?8:0),3,9,'#060820')
+      box(a-(dx>0?9:0),b-(dy>0?1:0),10,2,c)
+      box(a-(dx>0?1:0),b-(dy>0?9:0),2,10,c)
+      box(a-1,b-1,3,3,light)
+    }
   }
-  if(!order)for(const d of [-1,1]){
-    box(x+radius*d-1,y-1,3,3,light)
-    box(x-1,y+radius*d-1,3,3,light)
-  }
-  if(n.type==='swipe'){
-    for(const a of [-5,2])poly([x+a-3,y-6,x+a+1,y-6,x+a+7,y,x+a+1,y+6,x+a-3,y+6,x+a+2,y],main)
-  }else if(n.type==='hold'){
-    if(holding) {
-      ring(p,x,y,r-4,main,1,-Math.PI/2,Math.PI*(1.5-2*remain))
-      p.star(x,y,6,light)
-    }else for(const k of [-4,1]) box(x+k,y-5,3,11,main)
-  }else letters(p,i%4+1,x,y-(order?3:7),'#ffffff',order?1:2)
-  if(!order && !hide)label(p,holding?'RELEASE':n.type==='swipe'?'FLICK':n.type==='hold'?'HOLD':'TAP',x,y-radius-15,light)
-  ctx.restore()
 }
 
 function finale(p,g,t,y,hide) {
@@ -101,11 +92,33 @@ function finale(p,g,t,y,hide) {
   if(!hide&&n&&!smashed)label(p,'SWEEP',135,y-65,'#fffff1')
 }
 
-export function targets(p,g,t,cam,h,hide) {
+export function targets(p,g,t,cam,h,hide,shots) {
   if(t>=plateStart)return finale(p,g,t,cam.project(0,0,h)[1],hide)
-  for(let i=g.index+2;i>=g.index;i--){
+  for(let i=g.index+1;i>=g.index;i--){
     const n=notes[i]
-    if(!n || n.time-t>.87 || n.type==='plate')continue
-    reticle(p,n,i,target(cam,h,i),t,i-g.index,i===g.index&&g.hold,hide)
+    if(!n || n.time-t>1.1 || n.type==='plate')continue
+    const [x,y]=enemyPosition(i)
+    const active=i===g.index, holding=active&&g.hold
+    const wait=n.time-t+(holding?n.duration:0)
+    const remain=clamp((wait-.05)/((holding?n.duration:1.1)-.05))
+    const main=colors[n.type][1]
+    p.ctx.globalAlpha=active?1:.68
+    // Let the outgoing soldier take the shot before the next one occupies
+    // this ledge. Its cue already previews the beat during the explosion.
+    const old=shots.findLast(s=>s.index===i-2&&!s.pulse)
+    const age=old?t-old.time-old.flight:1
+    const rise=active?1:clamp(Math.min(age-.065,1.1-wait)/.1)
+    if(age>=0 && rise>0){
+      const aim=holding?1:clamp((.38-wait)/.23)
+      p.light(x,y,36,main+(active?'9b':'47'))
+      guard(p,x,y,main,aim,holding?Math.round(3*((t-n.time)*8%1)):0,rise)
+      if(active&&!holding&&wait<.08){
+        const u=x+(x<135?26:-26)
+        p.star(u,y+2,6,'#ffda8a')
+        p.light(u,y+2,12,'#ff5625c0')
+      }
+    }
+    cue(p,x,y,n.type,remain,active,holding,hide)
+    p.ctx.globalAlpha=1
   }
 }

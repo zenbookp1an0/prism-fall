@@ -217,10 +217,26 @@ function platform(p,P,time) {
   }
 }
 
-function glassDeck(p,P,w,h,damage,time,tilt) {
+// Select panes in screen space at impact, then keep the hole on that exact
+// face as it rotates away. Each floor has its own facade and roof cells.
+function brokenPane(p,wall,id,a,b,c,d) {
+  const x=(a[0]+c[0])*.5, y=(a[1]+c[1])*.5
+  for(const hit of wall.impacts) {
+    if((x-hit.x)**2+(y-hit.y)**2<hit.radius**2)wall.broken.add(id)
+  }
+  if(!wall.broken.has(id))return false
+  quad(p,a,b,c,d,'#0a0a28')
+  p.poly([a[0],a[1],b[0],b[1],x,y],'#353577')
+  edge(p,b,[x,y],'#9beafa')
+  edge(p,d,c,'#8069df')
+  return true
+}
+
+function glassDeck(p,P,w,h,damage,time,tilt,wall,levels) {
   const size=w*.225,at=(i,j)=>P(i*size,j*size,h+.14)
   for(let i=-4;i<4;i++) for(let j=-4;j<4;j++){
     const a=at(i+.04,j+.04), b=at(i+.96,j+.04), c=at(i+.96,j+.96), d=at(i+.04,j+.96)
+    if(wall && brokenPane(p,wall,levels*256+160+(i+4)*8+j+4,a,b,c,d))continue
     const v=Math.sin((i+j*.7)*1.1+time*.7)
     const cracked=(i+4)+(j+4)*8<damage*64
     quad(p,a,b,c,d,cracked?'#27306d':v<-.4?'#28418e':v>.73?'#4363d3':'#344fb1')
@@ -233,7 +249,7 @@ function glassDeck(p,P,w,h,damage,time,tilt) {
   p.light(x,y,tilt*30,'#e540ff77')
 }
 
-export function glassTower(p,cam,time,levels,sink,charge,tier,damage) {
+export function glassTower(p,cam,time,levels,sink,charge,tier,damage,wall) {
   const {project:P}=cam
   if(P(0,0,0)[1]<535) {
     platform(p,P,time)
@@ -269,6 +285,7 @@ export function glassTower(p,cam,time,levels,sink,charge,tier,damage) {
       for(let j=0;j<cols;j++){
         const u=j/cols, v=(j+.94)/cols
         const q=point(u,.08), r=point(v,.08), s=point(v,.86), t=point(u,.86)
+        if(wall && brokenPane(p,wall,n*256+k*16+j,q,r,s,t))continue
         const shine=sin(j*.9+n*.33+cam.yaw*2)>.56
         quad(p,q,r,s,t,c[shine?2:1])
         quad(p,q,r,point(v,.33),point(u,.7),c[shine?3:2]+'b8')
@@ -301,7 +318,7 @@ export function glassTower(p,cam,time,levels,sink,charge,tier,damage) {
       roof=w
     }
   }
-  if(cam.tilt>.28 && roof>14)glassDeck(p,P,roof,h,damage,time,cam.tilt)
+  if(cam.tilt>.28 && roof>14)glassDeck(p,P,roof,h,damage,time,cam.tilt,wall,levels)
   if(ty>=cam.horizon) for(const s of [.88,.72,.43,.31]){
     const v=outline.map(([i,j])=>P(i*s*roof,j*s*roof,h+.3))
     for(let i=0;i<8;i++) edge(p,v[i],v[(i+1)%8],s===.72?'#e659dd':'#69eaff')

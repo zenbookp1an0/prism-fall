@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {chart,grade,rank,Round,notes,finale,plateStart} from '../src/game.js'
+import {chart,grade,rank,Round,notes,finale,plateStart,enemyPosition} from '../src/game.js'
 
 const round=(charges=0)=>new Round(charges,false,()=>{})
 
@@ -84,12 +84,33 @@ test('partial swipe plays only crossed plates, full next swipe clears one floor'
 test('taps need both the visible target and the correct beat',()=>{
   const g=round()
   const t=g.next.time
-  g.down(1,t,{x:136,y:220},[110,220])
-  g.down(1,t-.11,{x:110,y:220},[110,220])
+  const [x,y]=enemyPosition(0)
+  g.down(1,t,{x:x+26,y})
+  g.down(1,t-.11,{x,y})
   assert.equal(g.index,0)
-  g.down(1,t,{x:125,y:240},[110,220])
+  g.down(1,t,{x:x+15,y:y+20})
   assert.equal(g.index,1)
   assert.equal(g.counts.PERFECT,1)
+})
+
+test('each beat switches sides without shifting vertically, even after a miss',()=>{
+  for(let i=1;i<finale;i++){
+    const [x,y]=enemyPosition(i)
+    const [prevX,prevY]=enemyPosition(i-1)
+    assert.equal(prevY,y)
+    assert.ok(Math.abs(prevX-x)>75)
+  }
+  const g=round()
+  const t=notes[1].time
+  g.tick(t)
+  assert.equal(g.counts.MISS,1)
+  const [x,y]=enemyPosition(1)
+  g.down(2,t,{x:enemyPosition(0)[0],y})
+  g.down(2,t,{x,y:y-65})
+  assert.equal(g.index,1)
+  g.down(2,t,{x,y})
+  assert.equal(g.hits,1)
+  assert.equal(g.combo,1)
 })
 
 test('the thrown magazine does double damage but scores only once',()=>{
@@ -109,9 +130,10 @@ test('cannon fire chips away during contact without farming combo or replaying p
   const g=new Round(0,false,e=>events.push(e))
   g.index=notes.findIndex(n=>n.type==='hold')
   const n=g.next
-  g.down(1,n.time,{x:0,y:400},[134,242])
+  const [x,y]=enemyPosition(g.index)
+  g.down(1,n.time,{x:0,y:400})
   assert.equal(g.hold,null)
-  g.down(1,n.time,{x:134,y:240},[134,242])
+  g.down(1,n.time,{x,y})
   g.tick(n.time+.45)
   g.tick(n.time+.45)
   assert.equal(events.length,4)

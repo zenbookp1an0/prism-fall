@@ -3,6 +3,7 @@ import {city,glassTower,camera,step} from './city.js'
 import {guns,weapon,weaponState,ring,flyingMagazine,electric} from './guns.js'
 import {chart} from './game.js'
 import {target,targets} from './targets.js'
+import {guard,shatter,counterfire} from './guards.js'
 
 const rnd=random(983)
 const wordmark=logo()
@@ -33,6 +34,7 @@ export class Scene {
   }
   reset() {
     this.levels=24
+    this.wall={broken:new Set(),impacts:[]}
     this.particles=[]
     this.shots=[]
     this.feedback=null
@@ -65,7 +67,10 @@ export class Scene {
   }
   fire(e) {
     if(!e.pulse)this.feedback=e
-    if(e.result==='MISS')return
+    if(e.result==='MISS'){
+      if(e.note.type!=='plate')this.shots.push({...e,flight:.082})
+      return
+    }
     const mag=e.note.type==='swipe'||e.note.type==='plate'
     if(mag)this.reload=e.time
     const flight=mag?.286:e.pulse?.033:.084
@@ -87,7 +92,8 @@ export class Scene {
     for(let i=0;i<count;i++){
       const angle=rnd()*6.283
       const speed=(final?245:e.collapse?180:110)*(.3+rnd())
-      this.particles.push({x:x+rnd()*9-5,y:y+rnd()*8-4,dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed-50,
+      const pane=e.pane && i%2
+      this.particles.push({x:(pane?e.pane.x:x)+rnd()*9-5,y:(pane?e.pane.y:y)+rnd()*8-4,dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed-50,
         rot:angle,spin:rnd()*14+3,age:0,life:final?1.75:.36+rnd()*.55,size:1+rnd()*(e.collapse?5:3),
         color:palette[Math.floor(rnd()*palette.length)],square:rnd()<.3})
     }
@@ -131,14 +137,20 @@ export class Scene {
     const look=fxAge<.085?target(cam,h,fx.index):this.aim
     this.looking=this.looking.map((v,i)=>mix(v,look[i],clamp(dt*17)))
     let kick=0
+    this.wall.impacts.length=0
     for(const s of this.shots){
-      if(!s.mag)kick=Math.max(kick,clamp(1-(t-s.time)/.135)*(s.pulse?.46:1))
+      if(!s.hit && t-s.time>=s.flight && s.result!=='MISS' && s.note.type!=='plate'){
+        const [x,y]=target(cam,h,s.index)
+        s.pane={x:mix(x,135,.62),y:y+(s.pulse?12*Math.sin(s.pulse*2):5),radius:s.mag||s.collapse?21:12}
+        this.wall.impacts.push(s.pane)
+      }
+      if(!s.mag&&s.result!=='MISS')kick=Math.max(kick,clamp(1-(t-s.time)/.135)*(s.pulse?.46:1))
     }
     ctx.save()
     if(!reduced)ctx.translate(Math.round(this.shake*Math.sin(t*97)),Math.round(this.shake*Math.cos(t*141)))
     this.shake*=Math.exp(-dt*17)
     city(p,cam,t)
-    glassTower(p,cam,t,this.levels,sink===1?0:sink*step,charge,tier,g.damage)
+    glassTower(p,cam,t,this.levels,sink===1?0:sink*step,charge,tier,g.damage,this.wall)
     ctx.restore()
     const tint=guns[gun].colors[1]
     const pose=weaponState(t)
@@ -161,6 +173,12 @@ export class Scene {
       const age=t-s.time
       const progress=clamp(age/s.flight)
       const [x,y]=target(cam,h,s.index)
+      const enemy=!s.pulse && s.note.type!=='plate'
+      if(enemy && progress<1)guard(p,x,y,'#ff5365',1,Math.round(progress*2))
+      if(s.result==='MISS'){
+        counterfire(p,x,y,age)
+        return age<.34
+      }
       s.origin??=muzzle
       const [u,v]=s.origin
       if(progress<1) {
@@ -186,7 +204,15 @@ export class Scene {
         s.hit=true
         this.burst(x,y,s,gun)
       }
+      if(enemy)shatter(p,x,y,elapsed)
       if(elapsed<.033)cracks(p,x,y,s.collapse?60:32,.55+cam.tilt*.25)
+      if(s.pane && elapsed<.135) {
+        const {x:u,y:v}=s.pane
+        ctx.globalAlpha=1-elapsed/.135
+        cracks(p,u,v,s.collapse?56:28,.85)
+        light(u,v,32,'#64eeffc3')
+        ctx.globalAlpha=1
+      }
       if(elapsed<.06) {
         light(x,y,s.mag?52:32,'#f8faffbf')
         star(x,y,s.mag?20:10,'#ecffff')
@@ -200,7 +226,7 @@ export class Scene {
       }
       if(!s.pulse && elapsed<.33) {
         const c=s.note.pitch.replace('b','♭')
-        const px=x+(x>135?28:-28), py=y-23-elapsed*65
+        const px=x+(x>135?45:-45), py=y-23-elapsed*65
         letters(p,c,px,py+1,'#111537',2)
         letters(p,c,px,py,'#ffffda',2)
       }
@@ -245,7 +271,7 @@ export class Scene {
       letters(p,msg,135,149,'#e3ffff',3,3,.6)
       letters(p,g.cleared+'/24 FLOORS',135,179,'#87ffff',1,2)
     }
-    targets(p,g,t,cam,h,hide)
+    targets(p,g,t,cam,h,hide,this.shots)
     if(!hide){
       const accent=pose.type?'#ffcf6c':tint
       box(0,429,118,51,p.ramp(429,51,['#050a2300','#060a23e6']))

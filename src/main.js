@@ -30,7 +30,7 @@ function show(screen,message='') {
 function enter(auto) {
   enable(save.mute)
   if(!auto) {
-    save.focusTaught=true
+    save.enemyTaught=true
     saveGame(save)
   }
   game=new Round(auto?0:save.shield,auto,e=>{
@@ -92,7 +92,7 @@ function tapBeat() {
 function action(act) {
   if(act==='back')return back()
   if(act==='play'||act==='demo'||act==='start'){
-    if(act==='start'&&!save.focusTaught)return show('guide')
+    if(act==='start'&&!save.enemyTaught)return show('guide')
     return enter(act==='demo')
   }
   if(act==='sound'){
@@ -175,7 +175,7 @@ canvas.onpointerdown=e=>{
   if(game.auto)return
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId,a)
-  input(t=>game.down(e.pointerId,t,a,scene.aim))
+  input(t=>game.down(e.pointerId,t,a))
 }
 canvas.onpointermove=e=>{
   const a=pointers.get(e.pointerId)

@@ -111,7 +111,7 @@ export function backing() {
 
 export function accents(event) {
   const {note:n,count,result,collapse}=event
-  if(result==='MISS')return []
+  if(result==='MISS')return n.type==='plate'?[]:[['blast',null,.15,0],['latch',null,.19,.14]]
   const mag=n.type==='swipe'||n.type==='plate'
   const flight=mag?.286:event.pulse?.033:.084
   const list=[['glass',null,collapse?.19:event.pulse?.055:.106,flight]]
