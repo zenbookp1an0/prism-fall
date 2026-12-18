@@ -319,7 +319,7 @@ export class Scene {
       letters(p,msg,135,149,'#e3ffff',3,3,.6)
       letters(p,g.cleared+'/24 FLOORS',135,179,'#87ffff',1,2)
     }
-    targets(p,g,t,cam,h,hide,this.shots)
+    targets(p,g,t,cam,h,hide,this.shots,reduced)
     if(cue)reloadCue(p,cue,hide,reduced)
     else if(fx?.note.type==='swipe' && t-fx.time<.23){
       const direction=fx.note.direction

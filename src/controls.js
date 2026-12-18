@@ -1,5 +1,5 @@
-import {letters,smooth} from './pixel.js'
-import {pads,padY,plateStart,plateX,rapid} from './game.js'
+import {letters,smooth,cueColor} from './pixel.js'
+import {pads,padY,plateStart,plateX,rapid,notes,cueStart} from './game.js'
 import {ring} from './guns.js'
 
 const faces={
@@ -57,7 +57,7 @@ function swipeLabel(p,x,y,d,c){
 export function reloadCue(p,cue,hide,reduced,closed=0) {
   const {ctx,box,light}=p
   const x=hide?234:225,y=hide?196:183
-  const boot=reduced?1:1+cue.direction*cue.offset
+  const boot=reduced?1:cue.age??1
   const dim=boot<.025 || (boot>.06 && boot<.105) || (boot>.145 && boot<.17)
   ctx.save()
   if(reduced)ctx.globalAlpha=1-smooth(closed/.12)
@@ -91,6 +91,7 @@ function drawRail(p,{direction:d,offset,ready},hide,dim) {
   const {box,poly}=p,x=234,y=d<0?164:229
   const tip=y+Math.round(62*offset)
   const c=ready?'#ffffff':'#ff6cbb'
+  const timing=!ready && offset*d>0?c:cueColor(-offset*d,ready)
   // The arrow tip travels towards the stationary white strike line.
   poly([212,139,256,139,256,246,249,253,212,253],'#070822ed')
   for(const side of [-1,1]){
@@ -102,16 +103,19 @@ function drawRail(p,{direction:d,offset,ready},hide,dim) {
   box(x-2,145,4,102,'#39183f')
   if(!hide){
     poly([186,119,192,113,264,113,264,133,258,139,186,139],ready?'#fffaff':'#230c32')
-    box(193,113,71,2,c)
+    box(193,113,71,2,timing)
     letters(p,'RELOAD',225,119,ready?'#530b40':c,2,2)
   }
   if(dim)p.ctx.globalAlpha=.8
   box(x-21,y-6,43,13,ready?'#ff329fde':'#99326b88')
   box(x-25,y-1,51,3,'#ffffff')
   for(const side of [-1,1])box(x+side*25-2,y-5,5,11,'#ffffff')
-  if(ready)p.light(x,y,34,'#ff43c4b0')
-  arrow(p,x,tip,d,c)
-  box(x-3,tip-11*d,7,2,ready?'#ff45b7':'#fff1fb')
+  if(ready){
+    p.light(x,y,34,'#ff43c4b0')
+    for(const side of [-1,1])arrow(p,x+side*2,tip,d,'#fffaff')
+  }
+  arrow(p,x,tip,d,timing)
+  box(x-3,tip-11*d,7,2,'#fffaff')
 }
 
 function icon(p,type,x,y,c,direction){
@@ -149,13 +153,13 @@ export function controls(p,g,t,fx,cue) {
     letters(p,'SWEEP',135,y-31,'#ffffff',1,3)
     return
   }
-  const progress=g.approach(t)
+  const progress=g.approach(t),next=notes[g.index+1]
   for(const [i,type] of pads.entries()){
     const [name,glow,shade]=faces[type]
     const x=45+90*i
     const held=type==='hold' && g.hold
     const dt=g.next.time-t+(held?g.next.duration:0)
-    const active=type===g.next.type && dt<=1.35
+    const active=type===g.next.type && (held || t>=cueStart(g.index))
     const touch=g.contact?.type===type && t-g.contact.time<.075
     const hit=fx?.note.type===type && fx.result!=='MISS' && t-fx.time<.08
     const pressed=hit||touch||held
@@ -169,14 +173,18 @@ export function controls(p,g,t,fx,cue) {
     face(39,30,z,active||pressed?c:'#445172')
     face(37,28,z,pressed?glow:active?shade:'#101730')
     face(35,26,z,hit?glow:pressed?shade:'#070e2ece')
+    if(!active && type===next?.type && t>=cueStart(g.index+1)){
+      for(const d of [-1,1])box(x+d*12-6,z-30,13,2,'#ffe67c')
+    }
     if(active && type!=='swipe'){
+      const timing=cueColor(dt,ready)
       const span=Math.round(31*(1-progress))
-      box(x-31,z-27,32-span,3,c)
-      box(x+span,z-27,32-span,3,c)
+      box(x-31,z-27,32-span,3,timing)
+      box(x+span,z-27,32-span,3,timing)
       const count=rapid(g.index)?(rapid(g.index+1)?3:2):1
       for(let j=0;j<count;j++){
         const u=x+14*(j-(count-1)/2)
-        poly([u-6,z-39,u+6,z-39,u,z-33],c)
+        poly([u-6,z-39,u+6,z-39,u,z-33],timing)
       }
     }
     const ink=hit?'#09142a':pressed?'#ffffff':c

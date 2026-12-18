@@ -24,6 +24,11 @@ export const plateStart=notes[finale].time-1.65
 export const plateX=[78,116,154,192]
 export const pads=['hold','tap','swipe']
 export const padY=423
+// Show the next action during the previous beat (or its release).
+export function cueStart(i) {
+  const n=notes[i],prev=notes[i-1]
+  return Math.max(n.time-1.55,prev?prev.time+(prev.duration||0)-.55:0)
+}
 export function padAt({x,y}) {
   if(y<padY-42 || y>padY+42 || x<0 || x>=270)return null
   return pads[Math.floor(x/90)]
@@ -56,8 +61,13 @@ for(const [i,n] of reloads.entries())n.direction=i%2?1:-1
 export function reloadPrompt(next,t) {
   if(!next)return
   const n=reloads.find(r=>r.time>=next.time)
-  if(!n || n.time-t>1 || t-n.time>great+1e-6)return
-  return {direction:n.direction,offset:(t-n.time)*n.direction,ready:grade(t-n.time)==='PERFECT'}
+  if(!n)return
+  const i=notes.indexOf(n)
+  if(next.time<notes[i-1].time)return
+  const age=t-cueStart(i)
+  if(age<0 || t-n.time>great+1e-6)return
+  // Power up early enough to see the direction, then travel for one second.
+  return {direction:n.direction,age,offset:Math.max(-1,t-n.time)*n.direction,ready:grade(t-n.time)==='PERFECT'}
 }
 const power=n=>n.type==='hold'?3:n.type==='swipe'?2:1
 const total=notes.slice(0,finale).reduce((sum,n)=>sum+power(n),0)

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {chart,grade,rank,Round,notes,finale,plateStart,flickDirection,flightTime,padY,padAt,songDuration,speed,reloadTiming,reloadPrompt,perfect,great} from '../src/game.js'
+import {chart,grade,rank,Round,notes,finale,plateStart,flickDirection,flightTime,padY,padAt,songDuration,speed,reloadTiming,reloadPrompt,perfect,great,cueStart} from '../src/game.js'
+import {cueColor} from '../src/pixel.js'
 
 const round=(charges=0)=>new Round(charges,false,()=>{})
 
@@ -30,6 +31,30 @@ test('chart leaves enough room for each gesture, including release and finale',(
       assert.equal(n.type,'tap')
       assert.equal(notes[i].type,'tap')
       assert.ok(Math.abs(gap*speed-.25)<1e-6)
+    }
+  }
+})
+
+test('each next cue appears before the current tap, reload or release locks',()=>{
+  for(let i=1;i<finale;i++){
+    const prev=notes[i-1],end=prev.time+(prev.duration||0)
+    assert.ok(cueStart(i)<=end-.4)
+    if(prev.type==='hold')assert.ok(cueStart(i)>prev.time)
+    if(notes[i].type==='swipe')assert.ok(cueStart(i)<=notes[i].time-1)
+  }
+})
+
+test('tap, press and release count down through orange and only lock at the ready edge',()=>{
+  for(const [i,n] of notes.slice(0,finale).entries()){
+    const g=round()
+    g.index=i
+    const color=t=>cueColor(n.time+(g.hold?n.duration:0)-t,n.type==='swipe'?reloadPrompt(n,t).ready:g.approach(t)===1)
+    for(const end of n.duration?[n.time,n.time+n.duration]:[n.time]){
+      assert.equal(color(end-.26),'#ffe034')
+      assert.equal(color(end-.16),'#ff801b')
+      assert.equal(color(end-perfect-.001),'#ff801b')
+      assert.equal(color(end-perfect),'#ff2438')
+      if(n.duration&&!g.hold)g.down(1,n.time)
     }
   }
 })
@@ -147,14 +172,19 @@ test('only a vertical flick on the right pad throws a magazine',()=>{
   }
 })
 
-test('the reload arrow previews one second ahead and reaches the line on the beat',()=>{
+test('the reload lights up during the last action, travels for one second and hits the beat',()=>{
   const events=[]
   const demo=new Round(0,true,e=>{if(e.note.type==='swipe')events.push(e)})
   let direction=-1
   for(const [i,n] of notes.entries()){
     if(n.type!=='swipe')continue
     const cue=dt=>reloadPrompt(notes[i-1],n.time+dt)
-    assert.equal(cue(-1.01),undefined)
+    const start=cueStart(i)
+    assert.equal(reloadPrompt(notes[i-1],start-.01),undefined)
+    assert.equal(reloadPrompt(notes[i-2],start),undefined)
+    assert.equal(reloadPrompt({...notes[i-1]},start).age,0)
+    assert.equal(reloadPrompt(notes[i-1],start).offset,-direction)
+    assert.equal(cue(-1).offset,-direction)
     assert.equal(cue(-1).direction,direction)
     assert.equal(cue(-.5).offset,-.5*direction)
     assert.equal(cue(-perfect-.001).ready,false)

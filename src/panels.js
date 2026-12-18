@@ -43,10 +43,10 @@ export function settings(s) {
 
 const rules=`<div class="rules">
   <div style="--c:#ffc343"><i>Ⅱ</i><b>左</b>HOLD　合圈按住，再合圈松开</div>
-  <div style="--c:#55edff"><i>＋</i><b>中</b>FIRE　白框变红点射，三箭头连点</div>
+  <div style="--c:#55edff"><i>＋</i><b>中</b>FIRE　红框点射，三箭头连点</div>
   <div style="--c:#ff6cc7"><i>▥</i><b>右</b>RELOAD　上划砸敌，下划炸楼底</div></div>`
 export function guide() {
-  return panel(title('三键作战')+`<p>自动瞄准楼顶，手指留在底部。<br>看亮起的按键，边框变白时出手。</p>`+rules+
+  return panel(title('三键作战')+`<p>细黄框预告下一拍，粗框提示当前拍。<br>黄色准备，橙色靠近，变红时出手。</p>`+rules+
     `<p>箭头尖碰到白线时，在右键顺着箭头划。<br>终奏时等白线合拢，横扫底部四块玻璃。</p>`+primary('play','进入演奏'))
 }
 export function paused(auto,s,hide) {

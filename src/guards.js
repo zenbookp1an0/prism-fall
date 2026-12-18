@@ -48,9 +48,11 @@ const rifle=sprite([
   '....k..kkk.........'
 ])
 
-export function guard(p,[x,y,s],aim,stun=0,rise=1) {
+export function guard(p,[x,y,s],aim,stun=0,rise=1,run=1) {
   const {ctx}=p,d=x<135?1:-1
   const crouch=Math.round((1-aim)*4)
+  const step=run<1?Math.sin(run*2*Math.PI):0
+  const bob=Math.round(2*Math.abs(step)),swing=Math.round(3*step)
   ctx.save()
   // Helmet visor is the aim point. The boots meet the projected roof at y+27s.
   ctx.translate(Math.round(x),Math.round(y+27*s))
@@ -65,9 +67,19 @@ export function guard(p,[x,y,s],aim,stun=0,rise=1) {
     ctx.clip()
   }
   ctx.translate(0,-18+Math.round((1-rise)*35))
-  ctx.drawImage(suit,-14,-6)
+  if(run<1){
+    // Lift one boot while the other travels back along the roof.
+    const reach=Math.round(7*Math.cos(run*2*Math.PI))
+    for(const side of [-1,1]){
+      const lift=Math.round(5*Math.max(0,-side*step))
+      ctx.drawImage(suit,side<0?0:14,14,12,10,side*reach-6-lift,6-lift,12,12)
+    }
+    ctx.translate(0,-bob)
+    ctx.drawImage(suit,0,0,28,14,-14,-6,28,14)
+  }else ctx.drawImage(suit,-14,-6)
   ctx.drawImage(helmet,-11,-19+crouch-stun)
   // Foreshorten the barrel as it turns towards the player.
+  if(run<1)ctx.translate(swing,-2)
   ctx.drawImage(rifle,-11-stun,-7+crouch,Math.round(36-13*aim),16)
   if(aim>.55){
     ctx.fillStyle='#14102a'
@@ -81,8 +93,9 @@ export function guard(p,[x,y,s],aim,stun=0,rise=1) {
   }
   ctx.restore()
   if(rise<1)return
-  p.light(x+3*d*s,y+(crouch-stun)*s,7,'#ff264b81')
-  if(aim>.55 && !stun)p.light(x+11*d*s,y+11*s,3+6*aim,'#ff402cb8')
+  p.light(x+3*d*s,y+(crouch-stun-bob)*s,7,'#ff264b81')
+  if(aim>.55 && !stun)p.light(x+(11+swing)*d*s,y+(11-bob-(run<1?2:0))*s,3+6*aim,'#ff402cb8')
+  return [x,y+(crouch-stun-bob)*s]
 }
 
 export function shatter(p,x,y,age) {
