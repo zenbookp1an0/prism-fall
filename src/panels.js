@@ -1,5 +1,5 @@
 import {icon,button,wallet} from './ui.js'
-import {guns,cannon} from './guns.js'
+import {guns,weapon} from './guns.js'
 import {pen} from './pixel.js'
 import {rank} from './game.js'
 
@@ -16,7 +16,7 @@ export function hud(hide) {
 export function shop(ui,s,warning) {
   const price=s.shield===0?80:180
   const cost=n=>icon('coin')+n
-  ui.innerHTML=panel(title('武装库',wallet(s.coins))+
+  ui.innerHTML=panel(title('双形态涂装',wallet(s.coins))+
     guns.map(({name,price},i)=>`<button data-act="gun${i}" class="item ${i===s.gun?'equipped':''}">
       <canvas width="108" height="108"></canvas><span><small>MK-${['I','II','III','IV'][i]}</small>${name}</span>
       <span class="price">${i===s.gun?'已装备':s.owned.includes(i)?'装备':cost(price)}</span></button>`).join('')+
@@ -26,8 +26,9 @@ export function shop(ui,s,warning) {
      <p class="hint" role="status">${warning||'永久生效，每局首次失误时自动补射。'}</p>`)
   ui.querySelectorAll('canvas').forEach((el,i)=> {
     const p=pen(el.getContext('2d'))
-    p.ctx.translate(0,-235)
-    cannon(p,0,i,0,0,0,0)
+    p.ctx.scale(.57,.57)
+    p.ctx.translate(-95,-290)
+    weapon(p,i,0,[135,204])
   })
 }
 
@@ -41,16 +42,16 @@ export function settings(s) {
 }
 
 const rules=`<div class="rules">
-  <div style="--c:#33edff"><i></i><b>点击</b>触碰下方轨道，或按 F / J</div>
-  <div style="--c:#ffc343"><i></i><b>长按</b>按住触屏或空格，缺口到线松开</div>
-  <div style="--c:#ff6cc7"><i>➜</i><b>滑动</b>一划，或按 W / ↑ / →</div></div>`
+  <div style="--c:#33edff"><i>1</i><b>点射</b>点青色靶心，步枪开火　F / J</div>
+  <div style="--c:#ffc343"><i>Ⅱ</i><b>长按</b>加农炮连轰，再次合圈时松开　空格</div>
+  <div style="--c:#ff6cc7"><i>➜</i><b>换弹</b>划一下，投出爆破弹匣　W / ↑ / →</div></div>`
 export function guide() {
-  return panel(title('琴槌三式')+`<p>音符从右向左移动。对准左侧判定线，<br>在下方轨道任意位置出手。</p>`+rules+
-    `<p>高潮时横划四块玻璃，击碎塔底核心。</p>`+primary('play','进入演奏'))
+  return panel(title('瞄准楼体')+`<p>看最亮的光圈，外圈收紧到靶心边缘时出手。<br>武器随节奏自动切换。</p>`+rules+
+    `<p>终奏时等白线合拢，横扫楼顶四块玻璃。</p>`+primary('play','进入演奏'))
 }
 export function paused(auto,s,hide) {
   return panel('<h2>'+(auto?'演示暂停':'演奏暂停')+'</h2>'+rules+
-    '<p>按 H 或轻触主画面切换纯净模式</p>'+
+    '<p>按 H 切换纯净模式，轻触顶部可恢复</p>'+
     primary('resume','继续')+
     row(option('sound',s.mute?'开启声音':'静音',s.mute?'mute':'sound'),option('hide',hide?'显示界面':'纯净画面','eye'))+
     row(option('shop','武装库','shop'),option('home','返回主页','back')))

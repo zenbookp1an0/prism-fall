@@ -44,6 +44,16 @@ export function sound(name,pitch='C3') {
       case 'hat': y=high*exp(-52*t); break
       case 'crash': y=(high+.24*noise)*exp(-3.7*t); break
       case 'boom': y=(.6*noise+.68*sin(255*t+4*sin(44*t)))*exp(-6*t); break
+      case 'latch':
+        y=(high*.72+sin(t*5318)*.23+sin(t*7757)*.16)*exp(-65*t)
+        if(t>.043)y+=noise*.58*exp(-80*(t-.043))
+        break
+      case 'flux':
+        y=(.7*sin(t*(850+9600*t))+.28*sin(t*(1000+12000*t)))*sin(Math.min(PI,t*PI/.16))
+        break
+      case 'blast':
+        y=(.48*noise+.6*sin(365*t+9*(1-exp(-55*t))))*exp(-15*t)
+        break
       case 'glass':
         y=(high*.55+.23*sin(t*13021)+.21*sin(t*17763)+.19*sin(t*22116))*exp(-16*t)
         if(t>.04)y+=.19*sin(t*24573)*exp(-18*(t-.04))
@@ -102,8 +112,18 @@ export function backing() {
 export function accents(event) {
   const {note:n,count,result,collapse}=event
   if(result==='MISS')return []
-  const list=[['glass',null,collapse?.19:.106,0]]
-  if(collapse)list.push(['boom',null,.27,0])
+  const mag=n.type==='swipe'||n.type==='plate'
+  const flight=mag?.286:event.pulse?.033:.084
+  const list=[['glass',null,collapse?.19:event.pulse?.055:.106,flight]]
+  if(collapse||mag)list.push(['boom',null,.28,flight])
+  if(mag)list.push(['latch',null,.32,0],['latch',null,.32,.22])
+  if(event.pulse) {
+    list.push(['blast',null,.24,0])
+    if(event.pulse===1)list.push(['flux',null,.087,0],['latch',null,.18,.06])
+    return list
+  }
+  if(n.type==='hold')list.push(['blast',null,.4,0],['flux',null,.075,.016],['latch',null,.23,.174])
+  if(n.type==='tap')list.push(['blast',null,.125,0])
   const pitches=n.chord?.slice(0,count)||[n.pitch]
   pitches.forEach((pitch,i)=>list.push(['piano',pitch,n.chord?.235:.175,i*.012]))
   if(n.type==='swipe') for(let i=1;i<4;i++)

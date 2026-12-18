@@ -14,7 +14,8 @@ export function camera(time,h,shots) {
     tilt=mix(a[1],b[1],t)
     dist=mix(a[2],b[2],t)
     yaw=.59+time*.164+smooth((time-41)/10)*1.8
-    y=mix(238,165,fly)
+    y=mix(301,201,fly)+smooth((tilt-.63)/.6)*21
+    dist*=mix(.79,.88,fly)
     focus=mix(85, h-Math.min(20,h*.21)*(1-smooth(tilt)),fly)
   }
   const C=cos(yaw), S=sin(yaw), V=cos(tilt), U=sin(tilt), focal=257
@@ -112,7 +113,7 @@ function skyline(p,cam,time) {
   const visible=[]
   for(const b of blocks) {
     const [x,y,d]=P(b.x,b.z,b.h)
-    if(d<68 || x<-9400/d || x>270+9400/d || y>365 || (d<cam.dist && Math.abs(x-135)<86+6300/d)) continue
+    if(d<68 || x<-9400/d || x>270+9400/d || y>485 || (d<cam.dist && Math.abs(x-135)<98+6300/d)) continue
     if(P(b.x,b.z,0)[1]<-5) continue
     visible.push({...b,d})
   }
@@ -172,7 +173,7 @@ function streets(p,{project:P},time) {
 
 export function city(p,cam,time) {
   const y=Math.round(cam.horizon-279)
-  p.box(0,0,270,360,'#0a0e2d')
+  p.box(0,0,270,480,'#0a0e2d')
   if(y>-367) {
     const x=Math.round(((cam.yaw-.59)*1080/(2*Math.PI)+1080)%1080)
     p.ctx.drawImage(sky,x,y)
@@ -258,7 +259,7 @@ export function glassTower(p,cam,time,levels,sink,charge,tier,damage) {
     for(let k=0;k<8;k++){
       const a=top[k], b=top[(k+1)%8], e=bottom[k], f=bottom[(k+1)%8]
       if((b[0]-a[0])*(e[1]-a[1])<=(b[1]-a[1])*(e[0]-a[0])) continue
-      if(Math.min(a[1],b[1])>361 || Math.max(e[1],f[1])<0) continue
+      if(Math.min(a[1],b[1])>481 || Math.max(e[1],f[1])<0) continue
       const c=faces[k%2?0:k%4===2?1:2]
       const point=(u,v)=>[mix(mix(a[0],b[0],u),mix(e[0],f[0],u),v),
         mix(mix(a[1],b[1],u),mix(e[1],f[1],u),v)]

@@ -30,7 +30,7 @@ function show(screen,message='') {
 function enter(auto) {
   enable(save.mute)
   if(!auto) {
-    save.taught=true
+    save.focusTaught=true
     saveGame(save)
   }
   game=new Round(auto?0:save.shield,auto,e=>{
@@ -92,7 +92,7 @@ function tapBeat() {
 function action(act) {
   if(act==='back')return back()
   if(act==='play'||act==='demo'||act==='start'){
-    if(act==='start'&&!save.taught)return show('guide')
+    if(act==='start'&&!save.focusTaught)return show('guide')
     return enter(act==='demo')
   }
   if(act==='sound'){
@@ -167,14 +167,15 @@ function point(e) {
 canvas.onpointerdown=e=>{
   if(mode!=='playing')return
   const a=point(e)
-  if(a.y<360){
-    if(hide && a.x>230&&a.y<42)pause()
+  if(a.y<45 && hide){
+    if(a.x>230)pause()
     else action('hide')
     return
   }
+  if(game.auto)return
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId,a)
-  input(t=>game.down(e.pointerId,t))
+  input(t=>game.down(e.pointerId,t,a,scene.aim))
 }
 canvas.onpointermove=e=>{
   const a=pointers.get(e.pointerId)
@@ -182,11 +183,13 @@ canvas.onpointermove=e=>{
   const b=point(e)
   const dx=b.x-a.x, dy=b.y-a.y
   if(!a.swiped && Math.hypot(dx,dy)<9)return
-  if(game.next?.type==='plate' && !a.swiped && Math.abs(dx)<Math.abs(dy))return
+  if(game.next?.type==='plate' && (Math.abs(dx)<Math.abs(dy)||Math.abs(a.y-scene.aim[1])>36))return
   input(t=>{
-    if(!a.swiped || game.plates?.id===e.pointerId)game.swipe(t,e.pointerId,a.x,b.x)
+    if(a.swiped && game.plates?.id!==e.pointerId)return
+    const index=game.index
+    game.swipe(t,e.pointerId,a.x,b.x)
+    a.swiped=game.index!==index||!!game.plates
   })
-  a.swiped=true
 }
 canvas.onpointercancel=canvas.onpointerup=e=>{
   if(!pointers.has(e.pointerId))return

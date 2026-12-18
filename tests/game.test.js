@@ -81,6 +81,56 @@ test('partial swipe plays only crossed plates, full next swipe clears one floor'
   g.swipe(g.next.time)
   assert.equal(g.cleared,1)
 })
+test('taps need both the visible target and the correct beat',()=>{
+  const g=round()
+  const t=g.next.time
+  g.down(1,t,{x:136,y:220},[110,220])
+  g.down(1,t-.11,{x:110,y:220},[110,220])
+  assert.equal(g.index,0)
+  g.down(1,t,{x:125,y:240},[110,220])
+  assert.equal(g.index,1)
+  assert.equal(g.counts.PERFECT,1)
+})
+
+test('the thrown magazine does double damage but scores only once',()=>{
+  const g=round()
+  g.index=notes.findIndex(n=>n.type==='swipe')
+  const t=g.next.time
+  g.down(1,t)
+  assert.equal(g.hits,0)
+  g.swipe(t,1,40,205)
+  g.up(1,t)
+  assert.equal(g.hits,2)
+  assert.equal(g.combo,1)
+})
+
+test('cannon fire chips away during contact without farming combo or replaying pulses',()=>{
+  const events=[]
+  const g=new Round(0,false,e=>events.push(e))
+  g.index=notes.findIndex(n=>n.type==='hold')
+  const n=g.next
+  g.down(1,n.time,{x:0,y:400},[134,242])
+  assert.equal(g.hold,null)
+  g.down(1,n.time,{x:134,y:240},[134,242])
+  g.tick(n.time+.45)
+  g.tick(n.time+.45)
+  assert.equal(events.length,4)
+  assert.ok(g.hits>1)
+  assert.equal(g.combo,0)
+  g.up(1,n.time+n.duration)
+  assert.equal(events.filter(e=>e.pulse).length,6)
+  assert.equal(g.hits,3)
+  assert.equal(g.combo,1)
+})
+
+test('a missed shot never demolishes a floor or earns currency',()=>{
+  const g=round()
+  for(let i=0;i<6;i++)g.down(1,g.next.time)
+  const before=[g.cleared,g.coins]
+  g.tick(g.next.time+.16)
+  assert.deepEqual([g.cleared,g.coins],before)
+})
+
 test('skipped frames resolve every single note exactly once',()=>{
   const g=round()
   g.tick(100)

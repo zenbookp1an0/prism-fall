@@ -1,8 +1,8 @@
-import {pen,clamp,logo,letters,jewel,ice,rose,random} from './pixel.js'
+import {pen,clamp,logo,letters,jewel,ice,rose,random,mix} from './pixel.js'
 import {city,glassTower,camera,step} from './city.js'
-import {guns,cannon} from './guns.js'
+import {guns,weapon,weaponState,ring,flyingMagazine,electric} from './guns.js'
 import {chart} from './game.js'
-import {track} from './track.js'
+import {target,targets} from './targets.js'
 
 const rnd=random(983)
 const wordmark=logo()
@@ -36,18 +36,26 @@ export class Scene {
     this.particles=[]
     this.shots=[]
     this.feedback=null
-    this.left=0
+    this.aim=[135,226]
+    this.looking=[135,226]
+    this.reload=-2
     this.shake=0
     this.sinking=null
+    this.remaining=24
     this.last=0
     this.freeze=-1
-    this.flash=0
   }
   menu(time,gun) {
     const p=this.p,cam=camera(time,168)
     city(p,cam,time)
     glassTower(p,cam,time,24,0,0,0,0)
-    for(let i=0;i<2;i++)cannon(p,i,gun,0,0,0,time)
+    for(let i=0;i<2;i++){
+      p.ctx.save()
+      p.ctx.translate(i?105:165,39)
+      p.ctx.scale(i?.69:-.69,.69)
+      weapon(p,gun,time,[135,200],0,-1,0,{type:1-i,progress:1})
+      p.ctx.restore()
+    }
     for(let j=0;j<12;j++){
       const x=(j*73+14)%268,y=330-(time*7+j*133)%205
       if(Math.abs(x-135)<45)continue
@@ -56,22 +64,26 @@ export class Scene {
     p.ctx.drawImage(wordmark,0,0)
   }
   fire(e) {
-    this.feedback=e
+    if(!e.pulse)this.feedback=e
     if(e.result==='MISS')return
-    const rapid=e.note.type==='swipe'||e.note.type==='plate'
-    const sides=e.note.type==='tap'?[this.left++%2]:[0,1]
-    for(let i=0;i<(rapid?3:1);i++)
-      this.shots.push({...e,sides,time:e.time+i*.048,collapse:e.collapse&&i===0,echo:i>0})
+    const mag=e.note.type==='swipe'||e.note.type==='plate'
+    if(mag)this.reload=e.time
+    const flight=mag?.286:e.pulse?.033:.084
+    this.shots.push({...e,mag,flight})
   }
   burst(x,y,e,gun) {
     const perfect=e.result!=='GREAT'
     const final=e.collapse&&this.levels===1
-    const count=final?540:e.echo?15:e.collapse?125:perfect?49:25
+    const count=final?640:e.collapse?146:e.pulse?22:e.mag?104:perfect?48:25
     const palette=[...ice,...rose,'#ffffff','#ffd890',guns[gun].colors[1]]
-    this.shake=Math.max(this.shake,final?4:e.echo?1:perfect?2.25:1.3)
-    if(!e.echo)this.freeze=e.time+.108+(perfect?.04:.032)
-    if(e.collapse)this.sinking=e.time+.14
-    this.flash=e.time+.155
+    this.shake=Math.max(this.shake,final?4:e.pulse?1.1:perfect?2.25:1.3)
+    const at=e.time+e.flight
+    if(!e.pulse)this.freeze=at+(perfect?.04:.032)
+    if(e.collapse) {
+      this.remaining=Math.min(this.remaining,24-e.cleared)
+      this.sinking=at+.03
+    }
+    if(e.mag) this.shake=Math.max(this.shake,3)
     for(let i=0;i<count;i++){
       const angle=rnd()*6.283
       const speed=(final?245:e.collapse?180:110)*(.3+rnd())
@@ -85,7 +97,7 @@ export class Scene {
     this.particles=this.particles.filter(a=>{
       a.x+=a.dx*dt; a.dy+=320*dt; a.y+=a.dy*dt
       a.age+=dt; a.rot+=dt*a.spin
-      if(a.age>a.life||a.y>368||a.x<-10||a.x>280)return false
+      if(a.age>a.life||a.y>480||a.x<-10||a.x>280)return false
       const w=a.size*(1-a.age/a.life),v=Math.cos(a.rot)*w,u=Math.sin(a.rot)*w
       if(w<1)box(a.x,a.y,1,1,a.color)
       else {
@@ -109,70 +121,98 @@ export class Scene {
     const freeze=t<this.freeze
     const sink=this.sinking===null?0:clamp((t-this.sinking)/.135)
     if(sink===1){
-      this.levels--
+      this.levels=this.remaining
       this.sinking=null
     }
     const h=step*(this.levels-(sink===1?0:sink))
     const cam=camera(freeze?this.freeze-.034:t,h,chart.camera)
-    const recoil=[0,0]
-    for(const s of this.shots) {
-      const age=t-s.time
-      if(age>=0) for(const side of s.sides)recoil[side]=Math.max(recoil[side],clamp(1-age/.16))
+    this.aim=target(cam,h,g.index)
+    const fxAge=fx?t-fx.time:1
+    const look=fxAge<.085?target(cam,h,fx.index):this.aim
+    this.looking=this.looking.map((v,i)=>mix(v,look[i],clamp(dt*17)))
+    let kick=0
+    for(const s of this.shots){
+      if(!s.mag)kick=Math.max(kick,clamp(1-(t-s.time)/.135)*(s.pulse?.46:1))
     }
     ctx.save()
-    ctx.beginPath();ctx.rect(0,0,270,360);ctx.clip()
     if(!reduced)ctx.translate(Math.round(this.shake*Math.sin(t*97)),Math.round(this.shake*Math.cos(t*141)))
     this.shake*=Math.exp(-dt*17)
     city(p,cam,t)
-    const [x,y]=glassTower(p,cam,t,this.levels,sink===1?0:sink*step,charge,tier,g.damage)
+    glassTower(p,cam,t,this.levels,sink===1?0:sink*step,charge,tier,g.damage)
+    ctx.restore()
     const tint=guns[gun].colors[1]
-    const muzzles=[0,1].map(i=>cannon(p,i,gun,recoil[i],charge,overload?2:tier,t))
-    if(charge) {
-      for(const [u,v] of muzzles){
-        line(u-1,v,x-1,y,'#ffa530');line(u,v,x,y,'#fffccb')
-        line(u+1,v,x+1,y,'#ffce59')
+    const pose=weaponState(t)
+    const muzzle=weapon(p,gun,t,this.looking,reduced?kick*.3:kick,t-this.reload,charge,pose)
+    if(g.hold) {
+      const [x,y]=this.aim,[u,v]=muzzle
+      for(let j=-2;j<=2;j++)line(u+j,v,x+j,y,j===0?'#fffdf2':'#ffb542bb')
+      electric(p,u-6,v,x-9,y,t,'#fffa9c')
+      electric(p,u+6,v,x+9,y,t+.4,'#fff5b5')
+      cracks(p,x,y,charge*48,.6)
+      for(let j=0;j<3;j++){
+        const a=t*18+j*2.094
+        const bx=x+Math.cos(a)*20,by=y+Math.sin(a)*19
+        electric(p,u,v,bx,by,t+j,'#ffbb56')
+        star(bx,by,3,'#ffdb85')
       }
-      cracks(p,x,y,charge*39,.6)
       light(x,y,14+charge*15,'#ffe773b6')
     }
     this.shots=this.shots.filter(s=>{
       const age=t-s.time
-      if(age<0)return true
-      if(age<.108) {
-        for(const side of s.sides) {
-          const [u,v]=muzzles[side],k=age/.108
-          const bx=u+(x-u)*k, by=v+(y-v)*k
-          const tail=clamp(k-(tier?.83:.42))
-          line(u+(x-u)*tail,v+(y-v)*tail,bx,by,tint)
-          line(u+(x-u)*tail+1,v+(y-v)*tail,bx+1,by,'#f1ffff')
+      const progress=clamp(age/s.flight)
+      const [x,y]=target(cam,h,s.index)
+      s.origin??=muzzle
+      const [u,v]=s.origin
+      if(progress<1) {
+        if(s.mag){
+          const path=k=>[mix(181,x,k)-Math.sin(k*Math.PI)*78,mix(435,y,k)-Math.sin(k*Math.PI)*80]
+          for(let j=1;j<8;j++){
+            const f=clamp(progress-j*.029)
+            line(...path(f),...path(f+.029),j>4?'#ff6eae99':'#ffb4e1')
+          }
+          flyingMagazine(p,gun,...path(progress),progress)
+        } else {
+          const bx=mix(u,x,progress),by=mix(v,y,progress)
+          const tail=clamp(progress-(tier?.84:.56))
+          line(mix(u,x,tail),mix(v,y,tail),bx,by,tint)
+          line(mix(u,x,tail)+1,mix(v,y,tail),bx+1,by,'#f1ffff')
           light(bx,by,14,tint+'d0')
-          note(p,Math.round(bx),Math.round(by))
+          if(!s.pulse)note(p,Math.round(bx),Math.round(by))
         }
-      } else if(!s.hit) {
+        return true
+      }
+      const elapsed=age-s.flight
+      if(!s.hit) {
         s.hit=true
         this.burst(x,y,s,gun)
       }
-      if(age>=.108 && age<.149)cracks(p,x,y,s.collapse?60:32,.55+cam.tilt*.25)
-      if(!s.echo && age>.105) {
+      if(elapsed<.033)cracks(p,x,y,s.collapse?60:32,.55+cam.tilt*.25)
+      if(elapsed<.06) {
+        light(x,y,s.mag?52:32,'#f8faffbf')
+        star(x,y,s.mag?20:10,'#ecffff')
+      }
+      if((s.mag||s.pulse||s.collapse)&&elapsed<.19){
+        const r=(s.mag?91:s.pulse?30:52)*Math.sqrt(elapsed/.19)
+        ctx.globalAlpha=clamp(1-elapsed/.19)
+        ring(p,x,y,r,s.mag?'#ff9dd8':s.pulse?'#ffcf63':'#aeffff',.62)
+        ring(p,x,y,r*.84,'#ffffff',.63)
+        ctx.globalAlpha=1
+      }
+      if(!s.pulse && elapsed<.33) {
         const c=s.note.pitch.replace('b','♭')
-        const px=x+(s.combo%2?63:-63), py=y-age*57
+        const px=x+(x>135?28:-28), py=y-23-elapsed*65
         letters(p,c,px,py+1,'#111537',2)
         letters(p,c,px,py,'#ffffda',2)
       }
-      return age<(s.echo?.18:.44)
+      return elapsed<(s.pulse?.19:.34)
     })
     this.fragments(freeze?0:dt*(slow?.58:1))
-    if(t<this.flash && t>.1) {
-      light(x,y,44,'#f8faffbf')
-      star(x,y,14,'#ecffff')
-    }
-    ctx.restore()
     if(overload) {
-      for(let i=0;i<360;i+=4)box(0,i,270,1,'#24104c1d')
-      for(let i=0;i<3;i++)box(i?270-i:0,0,1,360,'#fe5dce')
+      for(let i=0;i<480;i+=4)box(0,i,270,1,'#24104c1d')
+      for(let i=0;i<3;i++)box(i?270-i:0,0,1,480,'#fe5dce')
       for(let i=0;i<2;i++){
         const side=i?269:0
-        for(let j=0;j<15;j++) {
+        for(let j=0;j<20;j++) {
           const dx=k=>side+(i?-1:1)*(1+Math.sin(k*75+t*25))*4
           line(dx(j),j*24,dx(j+1),(j+1)*24,'#cb90ff')
         }
@@ -189,7 +229,7 @@ export class Scene {
         letters(p,'COMBO',135,52,'#aafcff',1,2)
       }
       if(fx && t-fx.time<.45){
-        const yy=328+Math.floor(Math.max(0,.08-(t-fx.time))*40)
+        const yy=78+Math.floor(Math.max(0,.08-(t-fx.time))*40)
         p.poly([61,yy+18,70,yy-4,209,yy-4,200,yy+18],'#080e33c4')
         letters(p,fx.result,135,yy+2,'#151037',2,2,.4)
         letters(p,fx.result,135,yy,colors[fx.result],2,2,.4)
@@ -205,6 +245,17 @@ export class Scene {
       letters(p,msg,135,149,'#e3ffff',3,3,.6)
       letters(p,g.cleared+'/24 FLOORS',135,179,'#87ffff',1,2)
     }
-    track(p,g,t,hide,fx)
+    targets(p,g,t,cam,h,hide)
+    if(!hide){
+      const accent=pose.type?'#ffcf6c':tint
+      box(0,429,118,51,p.ramp(429,51,['#050a2300','#060a23e6']))
+      letters(p,pose.type?'CANNON':'RIFLE',45,447,accent,2,1,.5)
+      const bars=10
+      for(let i=0;i<bars;i++){
+        const fill=pose.type?charge*bars>i:t-this.reload>.31||i<(t-this.reload)*bars/.31
+        box(12+i*7,466,5,4,fill?accent:'#333857')
+      }
+      box(0,478,270*clamp(t/chart.duration),2,accent)
+    }
   }
 }

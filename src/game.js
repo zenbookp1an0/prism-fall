@@ -5,6 +5,10 @@ export {chart}
 export const notes=chart.notes
 export const finale=notes.findIndex(n=>n.type==='plate')
 export const plateStart=notes[finale].time-1.45
+export const plateX=[78,116,154,192]
+export const withinTarget=(point,target)=>Math.hypot(point.x-target[0],point.y-target[1])<=25
+const power=n=>n.type==='hold'?3:n.type==='swipe'?2:1
+const total=notes.slice(0,finale).reduce((sum,n)=>sum+power(n),0)
 export const grade=error=>Math.abs(error)<=.050001?'PERFECT':Math.abs(error)<=.105001?'GREAT':'MISS'
 export const rank=percent=>percent>=99?'SSS':percent>=96?'SS':percent>=90?'S':percent>=80?'A':percent>=65?'B':'C'
 
@@ -14,6 +18,7 @@ export class Round {
     this.fire=fire
     this.charges=shield
     this.combo=this.best=this.index=this.points=this.coins=this.cleared=this.hits=0
+    this.progress=this.pulses=0
     this.counts={PERFECT:0,GREAT:0,MISS:0,'AUTO SAVE!':0}
     this.hold=null
     this.plates=null
@@ -21,16 +26,41 @@ export class Round {
   get next() {return notes[this.index]}
   get accuracy() {return this.index?100*this.points/this.index:100}
   get tier() {return this.combo>=80?2:this.combo>=30?1:0}
-  get damage() {return (this.hits*20/finale)%1}
+  get damage() {return (this.hits*20/total)%1}
 
-  down(id,t) {
+  strike(units,hit) {
+    this.progress+=units
+    if(!hit)return false
+    this.hits+=units
+    const floors=Math.min(Math.floor(20*this.progress/total+1e-7),Math.floor(20*this.hits/(total-7)))
+    if(floors<=this.cleared)return false
+    this.coins+=3*(floors-this.cleared)
+    this.cleared=floors
+    return true
+  }
+  bombard(t) {
+    const n=this.next
+    const steps=Math.round(n.duration*8)
+    while(this.pulses<steps && t>=n.time+this.pulses/8){
+      const time=n.time+this.pulses++/8
+      const collapse=this.strike(2/steps,true)
+      this.fire({note:n,index:this.index,time,pulse:this.pulses,collapse,cleared:this.cleared,combo:this.combo})
+    }
+  }
+
+  down(id,t,point,target) {
     const n=this.next
     if(!n || this.hold || grade(t-n.time)==='MISS')return
+    if(point && (!target || !withinTarget(point,target)))return
     if(n.type==='tap')this.finish(grade(t-n.time),t)
-    else if(n.type==='hold')this.hold={id,error:Math.abs(t-n.time)}
+    else if(n.type==='hold'){
+      this.hold={id,error:Math.abs(t-n.time)}
+      this.bombard(t)
+    }
   }
   up(id,t) {
     if(this.hold?.id===id) {
+      this.bombard(t)
       const end=this.next.time+this.next.duration
       this.finish(grade(Math.max(this.hold.error,Math.abs(t-end))),t)
     }
@@ -45,7 +75,7 @@ export class Round {
     if(!this.plates && hit!=='MISS') this.plates={id,hit,at:t,mask:0}
     const action=this.plates
     if(action?.id!==id) return
-    for(let i=0;i<4;i++) if(Math.min(from,to)<(i+1)*67.5 && Math.max(from,to)>=i*67.5) action.mask|=1<<i
+    for(let i=0;i<4;i++) if(Math.min(from,to)<=plateX[i]+15 && Math.max(from,to)>=plateX[i]-15) action.mask|=1<<i
     if(action.mask===15) this.release(t)
   }
   release(t) {
@@ -56,10 +86,12 @@ export class Round {
   tick(t) {
     while(this.next) {
       const n=this.next
+      if(this.hold)this.bombard(t)
       if(this.auto) {
         if(t<n.time)break
         if(n.type==='hold') {
-          this.hold={id:-1,error:0}
+          this.hold??={id:-1,error:0}
+          this.bombard(t)
           if(t<n.time+n.duration)break
         }
         this.finish('PERFECT',n.time+(n.duration||0))
@@ -79,6 +111,11 @@ export class Round {
     }
     this.counts[result]++
     this.lastMask=this.plates?.mask ?? (n.type==='plate' && result!=='MISS'?15:0)
+    if(n.type!=='plate') {
+      const paid=this.pulses?2*this.pulses/Math.round(n.duration*8):0
+      this.pulses=0
+      this.strike(power(n)-paid,result!=='MISS')
+    }
     this.hold=this.plates=null
     this.index++
     if(result==='MISS') this.combo=0
@@ -86,16 +123,12 @@ export class Round {
       this.best=Math.max(this.best,++this.combo)
       this.points+=result==='PERFECT'?1:.7
       this.coins+=result==='PERFECT'?2:1
-      if(n.type==='plate') {
-        if(count===4)this.cleared++
-      } else {
-        this.hits++
-        // Spare notes can repair earlier damage, never skip a floor ahead of the score.
-        this.cleared=Math.min(Math.floor(20*this.index/finale),Math.floor(20*this.hits/(finale-7)))
+      if(n.type==='plate' && count===4) {
+        this.cleared++
+        this.coins+=3
       }
-      if(this.cleared>before)this.coins+=3
     }
-    this.fire({note:n,result,time:t,count,collapse:this.cleared>before,combo:this.combo})
+    this.fire({note:n,index:this.index-1,result,time:t,count,collapse:this.cleared>before,cleared:this.cleared,combo:this.combo})
   }
 }
 

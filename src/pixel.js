@@ -21,12 +21,35 @@ export function pen(ctx) {
     ctx.fillStyle=color
     ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))
   }
+  const {width,height}=ctx.canvas
   function line(x,y,u,v,color) {
+    if((x<0&&u<0)||(x>width&&u>width)||(y<0&&v<0)||(y>height&&v>height))return
     x=Math.round(x); y=Math.round(y); u=Math.round(u); v=Math.round(v)
     const dx=u-x, dy=v-y, n=Math.max(Math.abs(dx),Math.abs(dy))
     ctx.fillStyle=color
     if(!dx || !dy) return ctx.fillRect(Math.min(x,u), Math.min(y,v),Math.abs(dx)+1,Math.abs(dy)+1)
-    for(let i=0;i<=n;i++) ctx.fillRect(Math.round(x+dx*i/n),Math.round(y+dy*i/n),1,1)
+    // Emit long near-horizontal/vertical edges as pixel runs.
+    if(n>5 && Math.abs(dy)<n*.4){
+      let a=x
+      const sign=Math.sign(dx)
+      for(let j=0;j<=Math.abs(dy);j++){
+        const b=j===Math.abs(dy)?u+sign:x+sign*Math.round(n*(j+.5)/Math.abs(dy))
+        ctx.fillRect(a+(dx<0?1:0),y+j*Math.sign(dy),b-a,1)
+        a=b
+      }
+      return
+    }
+    if(n>5 && Math.abs(dx)<n*.4){
+      let a=y
+      const sign=Math.sign(dy)
+      for(let j=0;j<=Math.abs(dx);j++){
+        const b=j===Math.abs(dx)?v+sign:y+sign*Math.round(n*(j+.5)/Math.abs(dx))
+        ctx.fillRect(x+j*Math.sign(dx),a+(dy<0?1:0),1,b-a)
+        a=b
+      }
+      return
+    }
+    for(let i=0;i<=n;i++)ctx.fillRect(Math.round(x+dx*i/n),Math.round(y+dy*i/n),1,1)
   }
   function poly(points,color) {
     ctx.fillStyle=color
