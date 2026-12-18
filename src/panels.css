@@ -1,0 +1,32 @@
+.overlay {position:absolute; inset:0; background:#030721b8; display:grid; align-items:center; justify-items:center; pointer-events:auto}
+.panel {background:linear-gradient(160deg,#172455 0,#091337 48%,#141343); border:.6cqw solid #7cbafa; box-shadow:inset 0 0 0 1cqw #112354,0 0 0 .65cqw #151841,0 2cqw 9cqw #050821; width:91%; padding:6cqw 5cqw; text-align:center}
+.panel h2 {font-size:6.4cqw; letter-spacing:.08em; margin:0; color:white; text-shadow:0 .65cqw #5243ab}
+.panel h3 {font-size:4.1cqw; letter-spacing:.1em; margin:3.8cqw 0 2cqw}
+.heading {display:flex; align-items:center; justify-content:space-between; margin-bottom:4cqw}
+.panel p {margin:2.6cqw 0 4cqw; font-size:3.75cqw; font-weight:500; line-height:1.8; color:#bdc9f5}
+.panel .play {width:100%; margin:4cqw 0 0; font-size:5.15cqw}
+.panel .row {display:flex; gap:2cqw; margin-top:2cqw}
+.option {background:#1b2a5a; border:.45cqw solid #5469a5; flex:1; min-height:11.8cqw; color:#d9e9ff; font-size:3.9cqw}
+.option svg {color:#75e5ff}
+.wide {width:100%; margin-top:2.4cqw}
+.item {margin-top:2cqw; width:100%; height:16cqw; border:.45cqw solid #434c8b; background:#152452; padding:1.5cqw 2cqw; text-align:left; font-size:3.65cqw; letter-spacing:0}
+.item.equipped {border-color:#5ef2fb; background:#11416a}
+.item small {display:block; font:bold 3.3cqw Consolas,monospace; color:#9eb8ff; margin-bottom:.9cqw}
+.item canvas {width:13cqw; height:13cqw}
+.item .price {margin-left:auto; color:#6dffff; font-size:3.65cqw; display:flex; align-items:center; gap:.6cqw}
+.item .price svg {width:3.8cqw}
+.panel .hint {color:#f4d581; margin-bottom:0; min-height:6cqw}
+.value {font:bold 6cqw Consolas,monospace; color:#73f7ff; width:38%; align-self:center}
+#tap {height:24cqw; margin-top:4cqw; font-size:5cqw; color:#7cf7ff}
+#tap.pulse {background:#265086; color:white}
+.hud {display:flex; gap:2cqw; position:absolute; top:3cqw; right:3.6cqw}
+.hud .icon {background:#0a103192}
+.stats {display:grid; grid-template-columns:1fr 1fr; gap:2cqw; font-size:3.8cqw; color:#b7c8ff; font-weight:600}
+.stats b {display:block; color:white; font: bold 6.6cqw Consolas,monospace; margin-bottom:.7cqw}
+.stats div {padding:2.4cqw 0; background:#192761}
+.stats .earned {color:#7cffff}
+.grade {color:#b9ffff; font:bold italic 22cqw/.95 Consolas,monospace; text-shadow:0 .9cqw #318ddb, .6cqw 1.55cqw #dc50d6; margin:4cqw 0 6cqw}
+.panel .rules {text-align:left; font-size:3.65cqw; font-weight:500; color:#b8caeb}
+.rules div {margin:3.8cqw 0; display:flex; align-items:center; gap:2.4cqw}
+.rules b {color:var(--c); font-weight:bold; min-width:12cqw}
+.rules i {width:5cqw; height:5cqw; background:var(--c); box-shadow:inset .45cqw .45cqw #ffffffbd,inset -.65cqw -.7cqw #32178067; text-align:center; color:#4d0a4b; line-height:4.6cqw}
