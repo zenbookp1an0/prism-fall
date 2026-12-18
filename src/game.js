@@ -13,7 +13,14 @@ export function flickDirection(start,end,[x,y]) {
   if(Math.hypot((start.x-x)/49,(start.y-y+16)/54)>1)return 0
   return Math.sign(dy)
 }
-export const flightTime=e=>e.note.type==='swipe'?.62:e.note.type==='plate'?.286:e.pulse?.033:.084
+export function flightTime(e) {
+  if(e.note.type==='swipe'){
+    if(e.direction===1)return .62
+    // Clear the roof before the next gunner can appear on this side.
+    return Math.min(.47,notes[e.index+2].time-e.time-.12)
+  }
+  return e.note.type==='plate'?.286:e.pulse?.033:.084
+}
 const reloads=notes.filter(n=>n.type==='swipe')
 const power=n=>n.type==='hold'?3:n.type==='swipe'?2:1
 const total=notes.slice(0,finale).reduce((sum,n)=>sum+power(n),0)

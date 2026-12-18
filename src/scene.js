@@ -28,7 +28,7 @@ function note(p,x,y) {
   p.box(x+4,y-5,2,3,'#ffffff')
 }
 
-// The ejected magazine hits the visible near-left rim of the ground platform.
+// Downward reloads land at the visible near-left rim of the ground platform.
 function landing(cam) {
   const a=cam.yaw
   return cam.project(-43*Math.cos(a)+17*Math.sin(a),43*Math.sin(a)+17*Math.cos(a),1)
@@ -75,11 +75,11 @@ export class Scene {
   fire(e) {
     if(!e.pulse)this.feedback=e
     if(e.result==='MISS'){
-      if(e.note.type==='tap')this.shots.push({...e,flight:.082})
+      if(e.note.type==='tap'||e.note.type==='swipe')this.shots.push({...e,flight:.082})
       return
     }
     const mag=e.note.type==='swipe'
-    const shot={...e,mag,flight:flightTime(e)}
+    const shot={...e,mag,base:mag&&e.direction===1,flight:flightTime(e)}
     if(mag){
       // Compress the swap for a sixteenth-note follow-up, never the flight.
       shot.duration=clamp(notes[e.index+1].time-e.time-.035,.16,.47)
@@ -92,7 +92,7 @@ export class Scene {
     const perfect=e.result!=='GREAT'
     const final=e.collapse&&this.levels===1
     const count=final?640:e.collapse?146:e.pulse?22:e.mag?122:perfect?48:25
-    const palette=e.mag?['#ff6b38','#ff394f','#ffcd58','#fff9cc','#e486ff']:[...ice,...rose,'#ffffff','#ffd890',guns[gun].colors[1]]
+    const palette=e.base?['#ff6b38','#ff394f','#ffcd58','#fff9cc','#e486ff']:[...ice,...rose,'#ffffff','#ffd890',guns[gun].colors[1]]
     this.shake=Math.max(this.shake,final?4:e.pulse?1.1:perfect?2.25:1.3)
     const at=e.time+e.flight
     if(!e.pulse)this.freeze=at+(perfect?.04:.032)
@@ -154,8 +154,8 @@ export class Scene {
       if(!s.hit && t-s.time>=s.flight && s.result!=='MISS' && s.note.type!=='plate'){
         const [x,y,scale]=target(cam,h,s.index)
         const [u,v]=cam.project(0,0,h)
-        s.pane=s.mag?{x:landing(cam)[0]+17,y:landing(cam)[1]-8,radius:33}:
-          {x:mix(x,u,.18),y:scale?y+27*scale+4:v+(s.pulse?8*Math.sin(s.pulse*2):3),radius:s.collapse?21:13}
+        s.pane=s.base?{x:landing(cam)[0]+17,y:landing(cam)[1]-8,radius:33}:
+          {x:mix(x,u,.18),y:scale?y+27*scale+4:v+(s.pulse?8*Math.sin(s.pulse*2):3),radius:s.mag?28:s.collapse?21:13}
         this.wall.impacts.push(s.pane)
       }
       if(!s.mag&&s.result!=='MISS')kick=Math.max(kick,clamp(1-(t-s.time)/.135)*(s.pulse?.46:1))
@@ -190,10 +190,12 @@ export class Scene {
     this.shots=this.shots.filter(s=>{
       const age=t-s.time
       const progress=clamp(age/s.flight)
-      const pos=s.mag?landing(cam):target(cam,h,s.index)
+      const roof=target(cam,h,s.index)
+      const pos=s.base?landing(cam):roof
       const [x,y]=pos
-      const enemy=s.note.type==='tap'
+      const enemy=!s.base && (s.note.type==='tap'||s.note.type==='swipe')
       if(enemy && progress<1)guard(p,pos,1,Math.round(progress*2))
+      if(s.base && age<.21)guard(p,roof,0,0,1-age/.21)
       if(s.result==='MISS'){
         counterfire(p,pos,age)
         return age<.34
@@ -204,7 +206,7 @@ export class Scene {
       if(progress<1) {
         if(s.mag){
           const q=clamp((age-s.eject)/(s.flight-s.eject))
-          const path=k=>[mix(u,x,k)-Math.sin(k*Math.PI)*43,mix(v,y,k)-4*k*(1-k)*(s.direction===-1?103:57)]
+          const path=k=>[mix(u,x,k)-Math.sin(k*Math.PI)*(s.base?43:26),mix(v,y,k)-4*k*(1-k)*(s.base?57:76)]
           for(let j=1;j<=7;j++){
             const f=clamp(q-j*.026)
             line(...path(f),...path(Math.min(q,f+.026)),j>4?'#ff6eae99':'#ffb4e1')
@@ -226,7 +228,7 @@ export class Scene {
         this.burst(x,y,s,gun)
       }
       if(enemy)shatter(p,x,y+9*pos[2],elapsed)
-      if(s.mag && elapsed<.32){
+      if(s.base && elapsed<.32){
         const k=elapsed/.32
         light(x,y,60*(1-k),'#ff7526db')
         star(x,y,30*(1-k),'#fff18b')

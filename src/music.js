@@ -115,7 +115,8 @@ export function accents(event) {
   const mag=n.type==='swipe'||n.type==='plate'
   const flight=flightTime(event)
   const list=[['glass',null,collapse?.19:event.pulse?.055:.106,flight]]
-  if(collapse||mag)list.push(['boom',null,.28,flight])
+  if(collapse||mag)list.push(['boom',null,event.direction===1?.39:.28,flight])
+  if(event.direction===-1)list.push(['latch',null,.27,flight])
   if(n.type==='swipe')list.push(['latch',null,.32,event.direction===1?.035:.095],['latch',null,.32,.19])
   if(event.pulse) {
     list.push(['blast',null,.24,0])

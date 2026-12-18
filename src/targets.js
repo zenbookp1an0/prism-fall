@@ -9,7 +9,7 @@ const gold=['#fff6cb','#ffcb4d','#dd6b1d']
 // The hero, input test, and projectile all use this same projected visor.
 export function target(cam,h,index) {
   const n=notes[index]
-  if(n?.type!=='tap')return cam.project(0,0,h).slice(0,2)
+  if(n?.type!=='tap' && n?.type!=='swipe')return cam.project(0,0,h).slice(0,2)
   const w=roofWidth(h),a=orbit(n.time)
   const side=(index%2?1:-1)*w*.78, near=w*.38
   const [x,y,depth]=cam.project(side*Math.cos(a)+near*Math.sin(a),near*Math.cos(a)-side*Math.sin(a),h)
@@ -115,20 +115,18 @@ export function targets(p,g,t,cam,h,hide,shots,look,mag) {
     const pos=target(cam,h,i),[x,y]=pos
     const active=i===g.index,holding=active&&g.hold
     const wait=n.time-t+(holding?n.duration:0)
-    if(n.type==='swipe'){
-      if(active||wait<.58)reloadCue(p,mag,wait,hide)
-      continue
-    }
+    const swipe=n.type==='swipe'
+    if(swipe && (active||wait<.58))reloadCue(p,mag,wait,hide)
     if(n.type==='hold'){
       if(active)core(p,pos,wait,holding,hide)
       else if(wait<.62)label(p,'II',x,y-46,gold[1])
       continue
     }
-    const old=shots.findLast(s=>s.index===i-2&&s.note.type==='tap')
+    const old=shots.findLast(s=>s.index===i-2 && (s.note.type==='tap'||s.mag&&!s.base))
     const age=old?t-old.time-old.flight:1
     const rise=active?1:clamp(Math.min(age-.06,1.05-wait)/.115)
     if(age>=0 && rise>0)guard(p,pos,clamp((.38-wait)/.23),0,rise)
-    const c=active?(wait<=.05?'#ff3149':'#ffdf92'):'#68dffc'
+    const c=swipe?'#ff59bc':active?(wait<=.05?'#ff3149':'#ffdf92'):'#68dffc'
     p.poly([x-6,y-23,x+6,y-23,x,y-16],'#060522')
     p.poly([x-5,y-23,x+5,y-23,x,y-18],c)
   }

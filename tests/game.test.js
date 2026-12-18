@@ -109,7 +109,7 @@ test('a vertical swipe must start on the gun, and its direction reaches the anim
     const direction=flickDirection(start,{x:170,y:385+sign*22},mag)
     g.swipe(t,1,0,0,direction)
     assert.equal(events[0].direction,sign)
-    assert.equal(flightTime(events[0]),.62)
+    assert.equal(flightTime(events[0]),sign===1?.62:.47)
     assert.equal(g.hits,2)
   }
 })

@@ -44,9 +44,9 @@ export function settings(s) {
 const rules=`<div class="rules">
   <div style="--c:#ff6575"><i>＋</i><b>点射</b>准星变红，点枪手　F / J</div>
   <div style="--c:#ffc343"><i>Ⅱ</i><b>长按</b>合圈按住楼顶，再合圈松开</div>
-  <div style="--c:#ff6cc7"><i>↕</i><b>换弹</b>在枪身上划或下划　↑ / ↓</div></div>`
+  <div style="--c:#ff6cc7"><i>↕</i><b>换弹</b>↑ 砸楼顶枪手　↓ 炸楼底</div></div>`
 export function guide() {
-  return panel(title('直升机突袭')+`<p>跟着准星击破楼顶枪手。<br>粉色箭头收紧时，在弹匣处上划或下划。</p>`+rules+
+  return panel(title('直升机突袭')+`<p>跟着准星点射。粉色箭头收紧时，<br>从枪身上划或下划，甩出爆破弹匣。</p>`+rules+
     `<p>终奏时等白线合拢，横扫楼顶四块玻璃。</p>`+primary('play','进入演奏'))
 }
 export function paused(auto,s,hide) {
