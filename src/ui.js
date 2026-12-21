@@ -1,3 +1,5 @@
+import {sites} from './buildings.js'
+
 const paths={
   play:'M3 1h2v1h2v2h2v1h2v2h2v2h-2v2H9v1H7v2H5v1H3z',
   sound:'M1 6h3V5h2V3h2v10H6v-2H4v-1H1zM10 5h2v6h-2zM12 2h2v2h-2zM14 4h2v8h-2zM12 12h2v2h-2z',
@@ -18,8 +20,16 @@ export const button=(act,label,symbol)=>'<button class="icon" data-act="'+act+'"
 export const wallet=n=>'<div class="wallet">'+icon('coin')+n+'</div>'
 const bars='<div class="bars">'+[2,3.8,2.6,6,4.2,7.4,3.4].map(h=>'<i style="height:'+h+'cqw"></i>').join('')+'</div>'
 export function home(save) {
+  const site=sites[save.site]
   return '<header>'+wallet(save.coins)+'<div class="gap"></div>'+button('sound',save.mute?'开启声音':'静音',save.mute?'mute':'sound')+button('settings','设置与延迟校准')+'</header>'+
-   '<div class="console"><div class="song">'+bars+'<div><strong>悲怆 · 第三乐章</strong><small>贝多芬　/　赛博阶梯塔 24F</small></div>'+bars+'</div>'+
+   `<div class="sites">
+      <button data-act="prevSite" aria-label="上一栋建筑">${icon('back')}</button>
+      <div aria-live="polite"><b>${site.id}</b> ${site.name} <span>${site.rows.length}F</span>
+        <div>${sites.map(s=>'<i'+(s===site?' class="on"':'')+'></i>').join('')}</div>
+      </div>
+      <button data-act="nextSite" aria-label="下一栋建筑">${icon('back')}</button>
+   </div>`+
+   '<div class="console"><div class="song">'+bars+'<div><strong>悲怆 · 第三乐章</strong><small>贝多芬　/　24 个爆破点</small></div>'+bars+'</div>'+
    '<button class="play cut" data-act="start">'+icon('play')+'开始演奏</button>'+
    '<div class="links"><button data-act="shop">'+icon('shop')+'武装库</button><button data-act="demo">'+icon('demo')+'观看演示</button></div></div>'
 }

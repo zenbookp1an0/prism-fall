@@ -4,6 +4,7 @@ import {scenery} from './city.js'
 import {clamp} from './pixel.js'
 import {guns} from './guns.js'
 import {Scene} from './scene.js'
+import {sites} from './buildings.js'
 import {Round,songDuration,loadSave,saveGame,flickDirection,padAt} from './game.js'
 import {home} from './ui.js'
 import {hud,shop,settings,guide,paused,results} from './panels.js'
@@ -37,7 +38,7 @@ function enter(auto) {
     scene.fire(e)
     hitSound(e)
   })
-  scene.reset()
+  scene.reset(save.site)
   hide=false
   pointers.clear()
   show('playing')
@@ -94,6 +95,11 @@ function action(act) {
   if(act==='play'||act==='demo'||act==='start'){
     if(act==='start'&&!save.deckTaught)return show('guide')
     return enter(act==='demo')
+  }
+  if(act==='prevSite'||act==='nextSite'){
+    save.site=(save.site+(act==='nextSite'?1:-1)+sites.length)%sites.length
+    saveGame(save)
+    return show('home')
   }
   if(act==='sound'){
     save.mute=!save.mute
@@ -230,7 +236,7 @@ function frame(now) {
       show('results')
     }
   } else if(mode==='home'||mode==='settings'||mode==='guide'||(mode==='shop'&&previous==='home')) {
-    scene.menu(motion.matches?0:now*.001,save.gun)
+    scene.menu(motion.matches?0:now*.001,save.site)
     if(calibration){
       const t=clock()
       const k=calibration.next

@@ -48,7 +48,7 @@ export function reloadTiming(e) {
 export function flightTime(e) {
   if(e.note.type==='swipe'){
     if(e.direction===1)return .62
-    // Clear the roof before the next gunner can appear on this side.
+    // Let the blast settle before the next impact on this side.
     return Math.min(.47,notes[e.index+2].time-e.time-.12)
   }
   return e.note.type==='plate'?.286:.033
@@ -215,7 +215,7 @@ export class Round {
 export function loadSave() {
   let data
   try {data=JSON.parse(localStorage.getItem('prism-fall-v1'))} catch {}
-  return {coins:0,owned:[0],gun:0,shield:0,offset:0,mute:false,...data}
+  return {coins:0,site:0,owned:[0],gun:0,shield:0,offset:0,mute:false,...data}
 }
 
 export function saveGame(data) {

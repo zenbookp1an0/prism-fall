@@ -1,4 +1,4 @@
-import {letters,smooth,cueColor} from './pixel.js'
+import {letters,smooth,cueColor,cueStep} from './pixel.js'
 import {pads,padY,plateStart,plateX,rapid,notes,cueStart} from './game.js'
 import {ring} from './guns.js'
 
@@ -177,8 +177,8 @@ export function controls(p,g,t,fx,cue) {
       for(const d of [-1,1])box(x+d*12-6,z-30,13,2,'#ffe67c')
     }
     if(active && type!=='swipe'){
-      const timing=cueColor(dt,ready)
-      const span=Math.round(31*(1-progress))
+      const {color:timing,radius}=cueStep(dt,ready)
+      const span=2*(radius-13)
       box(x-31,z-27,32-span,3,timing)
       box(x+span,z-27,32-span,3,timing)
       const count=rapid(g.index)?(rapid(g.index+1)?3:2):1

@@ -110,7 +110,11 @@ export function jewel(p,x,y,w,h,c) {
   p.line(x-w,y,x+1,y-h,'#e8ffff')
   p.line(x,y,x+w-1,y-1,c[0])
 }
-export const cueColor=(wait,ready)=>ready?'#ff2438':wait<=.24?'#ff801b':'#ffe034'
+const prepare={color:'#ffe034',radius:23}
+const approach={color:'#ff801b',radius:18}
+const lock={color:'#ff2438',radius:13}
+export const cueStep=(wait,ready)=>ready?lock:wait<=.24?approach:prepare
+export const cueColor=(wait,ready)=>cueStep(wait,ready).color
 export const ice=['#caffff','#12dffc','#3570ff']
 export const rose=['#ffdafa','#ff62cf','#982cfb']
 

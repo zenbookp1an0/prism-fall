@@ -1,11 +1,10 @@
 import {pen,clamp,smooth,logo,letters,jewel,ice,rose,random,mix} from './pixel.js'
-import {city,glassTower,camera,step} from './city.js'
+import {Building,showcase} from './buildings.js'
 import {guns,weapon,weaponState,ring,flyingMagazine,electric} from './guns.js'
-import {chart,reloadPrompt,reloadTiming,flightTime,speed,songDuration,great} from './game.js'
-import {target,targets,sight} from './targets.js'
+import {reloadPrompt,reloadTiming,flightTime,speed,songDuration,great} from './game.js'
+import {targets,sight} from './targets.js'
 import {cabin} from './cabin.js'
 import {controls,reloadCue} from './controls.js'
-import {guard,shatter,counterfire} from './guards.js'
 
 const rnd=random(983)
 const wordmark=logo()
@@ -29,43 +28,25 @@ function note(p,x,y) {
   p.box(x+4,y-5,2,3,'#ffffff')
 }
 
-// On tall floors hit the far-left edge of the base so the controls never
-// obscure the detonation. Move to the near edge as the view pitches down.
-function landing(cam,h) {
-  const a=cam.yaw,z=17-36*clamp((h-70)/60)
-  return cam.project(-48*Math.cos(a)+z*Math.sin(a),48*Math.sin(a)+z*Math.cos(a),1)
-}
-
 export class Scene {
   constructor(canvas) {
     this.p=pen(canvas.getContext('2d',{alpha:false}))
     this.reset()
   }
-  reset() {
-    this.levels=24
-    this.wall={broken:new Set(),impacts:[]}
+  reset(id=0) {
+    this.building=new Building(id)
     this.particles=[]
     this.shots=[]
     this.feedback=null
     this.aim=[135,226]
     this.reload={time:-2,duration:.4}
     this.shake=0
-    this.sinking=null
-    this.remaining=24
     this.last=0
     this.freeze=-1
   }
-  menu(time,gun) {
-    const p=this.p,cam=camera(time,168)
-    city(p,cam,time)
-    glassTower(p,cam,time,24,0,0,0,0)
-    for(let i=0;i<2;i++){
-      p.ctx.save()
-      p.ctx.translate(i?105:165,39)
-      p.ctx.scale(i?.69:-.69,.69)
-      weapon(p,gun,time,[135,200],0,-1,0,{type:1-i,progress:1})
-      p.ctx.restore()
-    }
+  menu(time,id=0) {
+    const p=this.p
+    showcase(p,id,time)
     for(let j=0;j<12;j++){
       const x=(j*73+14)%268,y=330-(time*7+j*133)%205
       if(Math.abs(x-135)<45)continue
@@ -75,10 +56,7 @@ export class Scene {
   }
   fire(e) {
     if(!e.pulse)this.feedback=e
-    if(e.result==='MISS'){
-      if(e.note.type==='tap'||e.note.type==='swipe')this.shots.push({...e,flight:.082})
-      return
-    }
+    if(e.result==='MISS')return
     const mag=e.note.type==='swipe'
     const shot={...e,mag,base:mag&&e.direction===1,flight:flightTime(e)}
     if(mag){
@@ -89,22 +67,17 @@ export class Scene {
   }
   burst(x,y,e,gun) {
     const perfect=e.result!=='GREAT'
-    const final=e.collapse&&this.levels===1
+    const final=e.collapse&&e.cleared===24
     const count=final?640:e.collapse?146:e.pulse?22:e.mag?122:perfect?48:25
     const palette=e.base?['#ff6b38','#ff394f','#ffcd58','#fff9cc','#e486ff']:[...ice,...rose,'#ffffff','#ffd890',guns[gun].colors[1]]
     this.shake=Math.max(this.shake,final?4:e.pulse?1.1:perfect?2.25:1.3)
     const at=e.time+e.flight
     if(!e.pulse)this.freeze=at+(perfect?.04:.032)
-    if(e.collapse) {
-      this.remaining=Math.min(this.remaining,24-e.cleared)
-      this.sinking=at+.03
-    }
     if(e.mag) this.shake=Math.max(this.shake,3)
     for(let i=0;i<count;i++){
       const angle=rnd()*6.283
       const speed=(final?245:e.collapse?180:110)*(.3+rnd())
-      const pane=e.pane && i%2
-      this.particles.push({x:(pane?e.pane.x:x)+rnd()*9-5,y:(pane?e.pane.y:y)+rnd()*8-4,dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed-50,
+      this.particles.push({x:x+rnd()*9-5,y:y+rnd()*8-4,dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed-50,
         rot:angle,spin:rnd()*14+3,age:0,life:final?1.75:.36+rnd()*.55,size:1+rnd()*(e.collapse?5:3),
         color:palette[Math.floor(rnd()*palette.length)],square:rnd()<.3})
     }
@@ -134,37 +107,22 @@ export class Scene {
     const tier=g.tier,fx=this.feedback
     const charge=g.hold?clamp((t-g.next.time)/g.next.duration,.12,1):0
     const overload=t*speed>=44||tier===2
-    const slow=this.levels===0||t*speed>=50.8
+    const slow=this.building.gone||t*speed>=50.8
     const freeze=t<this.freeze
-    const sink=this.sinking===null?0:clamp((t-this.sinking)/.135)
-    if(sink===1){
-      this.levels=this.remaining
-      this.sinking=null
-    }
-    const h=step*(this.levels-(sink===1?0:sink))
-    const cam=camera((freeze?this.freeze-.034:t)*speed,h,chart.camera,reduced)
-    const base=landing(cam,h)
-    this.aim=target(cam,h,g.index)
-    const look=sight(cam,h,g,t)
+    const building=this.building
+    building.update(t,g,reduced)
+    const base=building.project(70,315)
+    this.aim=building.point(g.index)
     const firing=fx && fx.note.type==='tap' && fx.result!=='MISS' && t-fx.time<.044
-    const barrel=firing?target(cam,h,fx.index):look
+    const barrel=firing?building.point(fx.index):sight(building,g,t)
     let kick=0
-    this.wall.impacts.length=0
     for(const s of this.shots){
-      if(!s.hit && t-s.time>=s.flight && s.result!=='MISS' && s.note.type!=='plate'){
-        const [x,y,scale]=target(cam,h,s.index)
-        const [u,v]=cam.project(0,0,h)
-        s.pane=s.base?{x:base[0]+17,y:base[1]-8,radius:33}:
-          {x:mix(x,u,.18),y:scale?y+27*scale+4:v+(s.pulse?8*Math.sin(s.pulse*2):3),radius:s.mag?28:s.collapse?21:13}
-        this.wall.impacts.push(s.pane)
-      }
-      if(!s.mag&&s.result!=='MISS')kick=Math.max(kick,clamp(1-(t-s.time)/.135)*(s.pulse?.46:1))
+      if(!s.mag)kick=Math.max(kick,clamp(1-(t-s.time)/.135)*(s.pulse?.46:1))
     }
     ctx.save()
     if(!reduced)ctx.translate(Math.round(this.shake*Math.sin(t*97)),Math.round(this.shake*Math.cos(t*141)))
     this.shake*=Math.exp(-dt*17)
-    city(p,cam,t)
-    glassTower(p,cam,t,this.levels,sink===1?0:sink*step,charge,tier,g.damage,this.wall)
+    building.draw(p,t,reduced)
     ctx.restore()
     // Quiet the city and tower before drawing the weapons, targets and HUD.
     ctx.save()
@@ -174,7 +132,7 @@ export class Scene {
     box(0,0,270,480,'#07102915')
     const tint=guns[gun].colors[1]
     const pose=weaponState(t,this.reload)
-    cabin(p,t,cam.tilt,reduced)
+    cabin(p,t,.4,reduced)
     const load=t-this.reload.time
     const cue=reloadPrompt(g.next,t)
     const pending=g.next?.type==='swipe' && g.next.time-t<=1.35
@@ -182,7 +140,7 @@ export class Scene {
     const age=fx?.note.type==='tap' && fx.result!=='MISS'?t-fx.time:1
     const press=g.hold?1:smooth(age/.037)*(1-smooth((age-.085)/.115))
     const {muzzle,port}=weapon(p,gun,t,barrel,reduced?kick*.3:kick,load,charge,pose,
-      {reduced,hide,press,tilt:cam.tilt,prep,reload:this.reload})
+      {reduced,hide,press,tilt:.4,prep,reload:this.reload})
     if(g.hold) {
       const [x,y]=this.aim,[u,v]=muzzle
       for(let j=-2;j<=2;j++)line(u+j,v,x+j,y,j===0?'#fffdf2':'#ffb542bb')
@@ -200,16 +158,7 @@ export class Scene {
     this.shots=this.shots.filter(s=>{
       const age=t-s.time
       const progress=clamp(age/s.flight)
-      const roof=target(cam,h,s.index)
-      const pos=s.base?base:roof
-      const [x,y]=pos
-      const enemy=!s.base && (s.note.type==='tap'||s.note.type==='swipe')
-      if(enemy && progress<1)guard(p,pos,1,Math.round(progress*2))
-      if(s.base && age<.21)guard(p,roof,0,0,1-age/.21)
-      if(s.result==='MISS'){
-        counterfire(p,pos,age)
-        return age<.34
-      }
+      const [x,y]=s.at??(s.base?base:building.point(s.index))
       if(s.mag && age<s.eject)return true
       s.origin??=s.mag?port:muzzle
       const [u,v]=s.origin
@@ -239,9 +188,10 @@ export class Scene {
       }
       if(!s.hit) {
         s.hit=true
+        s.at=[x,y]
+        building.hit(s,x,y)
         this.burst(x,y,s,gun)
       }
-      if(enemy)shatter(p,x,y+9*pos[2],elapsed)
       if(s.base && elapsed<.32){
         const k=elapsed/.32
         light(x,y,60*(1-k),'#ff7526db')
@@ -249,18 +199,11 @@ export class Scene {
         for(let j=0;j<3;j++){
           const a=clamp(k*1.4-j*.18)
           if(a===0||a===1)continue
-          const [u,v]=cam.project(0,0,h*a)
+          const u=mix(x,135,a),v=mix(y,building.point(s.index)[1],a)
           ring(p,u,v,58-16*a,j?'#ff8f35':'#fff392',.32)
         }
       }
-      if(elapsed<.033)cracks(p,x,y,s.collapse?60:32,.55+cam.tilt*.25)
-      if(s.pane && elapsed<.135) {
-        const {x:u,y:v}=s.pane
-        ctx.globalAlpha=1-elapsed/.135
-        cracks(p,u,v,s.collapse?56:28,.85)
-        light(u,v,32,'#64eeffc3')
-        ctx.globalAlpha=1
-      }
+      if(elapsed<.033)cracks(p,x,y,s.collapse?60:32,.65)
       if(elapsed<.06) {
         light(x,y,s.mag?52:32,'#f8faffbf')
         star(x,y,s.mag?20:10,'#ecffff')
@@ -294,8 +237,8 @@ export class Scene {
     }
     if(!hide) {
       box(0,0,270,69,p.ramp(0,69,['#050827ee','#05092790','#06093200']))
-      letters(p,'FLOORS',31,14,'#9fd5ff')
-      letters(p,String(24-this.levels).padStart(2,'0')+'/24',32,26,'#ffffff',2)
+      letters(p,'NODES',31,14,'#9fd5ff')
+      letters(p,String(building.cleared).padStart(2,'0')+'/24',32,26,'#ffffff',2)
       if(g.auto)letters(p,'DEMO',135,12,'#ffbbee',1,2)
       if(g.combo) {
         letters(p,g.combo,135,29,'#24255b',3,2,.55)
@@ -317,9 +260,9 @@ export class Scene {
       const msg=g.cleared===24?'CLEAR':'FINISH'
       letters(p,msg,135,151,'#4747b5',3,3,.6)
       letters(p,msg,135,149,'#e3ffff',3,3,.6)
-      letters(p,g.cleared+'/24 FLOORS',135,179,'#87ffff',1,2)
+      letters(p,g.cleared+'/24 NODES',135,179,'#87ffff',1,2)
     }
-    targets(p,g,t,cam,h,hide,this.shots,reduced)
+    targets(p,g,t,building,hide)
     if(cue)reloadCue(p,cue,hide,reduced)
     else if(fx?.note.type==='swipe' && t-fx.time<.23){
       const direction=fx.note.direction

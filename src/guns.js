@@ -1,7 +1,7 @@
 import {clamp,mix,smooth} from './pixel.js'
 import {material,part,beginModel,drawPart,composite} from './mesh.js'
 import {notes} from './game.js'
-import {triggerHand,supportHand} from './hands.js'
+import {brush,triggerPalm,triggerIndex,triggerTips,supportHand} from './hands.js'
 
 export const guns=[
   {name:'极光棱镜',price:0,colors:['#cbffff','#18efff','#2687ff','#705afa','#29357c']},
@@ -27,10 +27,6 @@ function rifle(parts,s) {
   body.box(-10,1,-90,2,3,17,trim)
   body.box(0,2,-49,23,26,4,light,4)
   body.box(0,1,-45,24,26,11,slate,4)
-  body.box(0,17,-24,13,22,16,ink,2)
-  body.box(0,31,-27,14,19,16,carbon,2)
-  body.box(0,21,-12,6,2,20,ink)
-  body.box(0,15,-7,3,6,3,steel)
   body.box(0,0,-32,24,24,32,carbon,4)
   body.box(0,3,-40,18,20,9,trim,4)
   body.box(0,11,4,18,10,28,slate,2)
@@ -112,6 +108,11 @@ function rifle(parts,s) {
   }
   mag.box(-7,42,13,2,3,20,brass)
   mag.box(0,48,13,17,2,21,slate)
+  const handle=parts('display',[0,0,0])
+  handle.box(0,17,-24,13,22,16,ink,2)
+  handle.box(0,31,-27,14,19,16,carbon,2)
+  handle.box(0,21,-12,6,2,20,ink)
+  handle.box(0,15,-7,3,6,3,steel)
 }
 
 function cannon(parts,s) {
@@ -224,6 +225,71 @@ export function ring(p,x,y,r,color,ratio=1,start=0,end=2*PI) {
   }
 }
 
+// The grip, bow and trigger each have their own magnetic socket on the
+// receiver. Their projected faces stay pixel sharp as they separate.
+function fireControl(p,pin,angle,pose,load,prep,pull,neon,t) {
+  const {progress,weight=pose.type}=pose
+  const open=smooth(progress/.27)*(1-smooth((progress-.58)/.29))
+  const split=smooth((progress-.12)/.28)*(1-smooth((progress-.44)/.3))
+  const loose=smooth((progress-.09)/.28)*(1-smooth((progress-.46)/.32))
+  const unload=smooth(load/.09)*(1-smooth((load-.78)/.22))
+  const safe=Math.max(smooth(progress/.11)*(1-smooth((progress-.8)/.16)),unload,prep*.66)
+  const press=pull*(1-safe)
+  const [x,y]=pin
+  const hand={...brush(p,x+41*loose,y+4*loose,angle-.44*loose),open,safe,press,weight}
+  triggerPalm(p,hand)
+
+  const socket=(dx,dy,turn)=>{
+    const a=x+dx*split,b=y+dy*split
+    if(split>.2)electric(p,a,b,x,y,t+dx,neon)
+    return brush(p,a,b,angle+turn*split)
+  }
+  const grip=socket(-29,16,-.42)
+  const bow=socket(-50,5,.22)
+  const trigger=socket(-21,-17,-.78)
+  const ink='#100f23'
+  const {fill:f,seam:l}=bow
+  f(ink,-30,-5,3,-6,3,-1,-26,0,-26,13,-20,17,-4,17,-4,21,-25,21,-31,15)
+  f('#516184',-30,-3,-28,-3,-27,13,-23,17,-5,17,-5,20,-25,20,-30,15)
+  l('#b7cbea',-30,2,-29,13)
+  l('#a7b8d2',-28,14,-24,18)
+  l('#8799b7',-24,18,-9,18)
+  l(neon,-27,-4,-16,-4)
+
+  const tip=-20+8*press
+  trigger.fill(ink,-19,-5,-10,-5,tip+8,8,tip+7,14,tip+2,18,tip-3,16,tip+1,11,tip+1,7)
+  trigger.fill('#e08a2e',-18,-3,-11,-3,tip+7,7,tip+6,13,tip+2,17,tip-1,16,tip+2,12,tip+2,7)
+  trigger.seam('#fff8b9',-15,0,tip+4,6)
+  trigger.seam('#ffde72',tip+4,13,tip+2,15)
+  trigger.seam('#8395b4',-17,-2,-15,-3)
+  triggerIndex(hand)
+
+  // The cannon has a wider, braced handle and amber compression bands.
+  const a=-8-4*weight,b=18+4*weight
+  grip.fill(ink,a,-5,b-4,-6,b+1,3,b-2,11,b,19,b+10,40,b+13,43,b+12,48,a+13,49,a+11,44,a+12,41,a+2,17)
+  grip.fill('#506283',a+2,-3,b-5,-4,b-3,4,b-5,11,b-2,20,b+8,41,a+14,43,a+4,16)
+  grip.fill('#293753',a+6,1,b-8,0,b-6,13,b+5,41,a+18,42,a+8,17)
+  grip.fill('#0e172d',a+9,11,b-8,9,b-7,17,b+3,39,a+18,40,a+11,23)
+  for(let i=0;i<5;i++)grip.seam('#415274',4+i*2,20+i*4,b-8+i*2,18+i*4)
+  grip.seam('#92a9c5',b-3,20,b+6,39)
+  grip.seam('#1b2642',a+4,1,a+5,15)
+  grip.seam('#b3ccdd',a+3,1,a+4,8)
+  grip.fill('#405479',a+13,44,b+10,42,b+10,46,a+14,47)
+  grip.seam(neon,a+16,44,b+3,43)
+  if(pose.type){
+    grip.fill('#84503b',b-10,14,b-5,13,b+5,37,b,39)
+    grip.seam(neon,b-9,15,b,36)
+    grip.seam('#ffd87f',a+18,46,b+8,45)
+  }
+  if(split>.14){
+    const [a,b]=grip.point(5,-3)
+    p.star(a,b,2,neon)
+    p.light(a,b,16*split,neon+'91')
+    electric(p,a,b,x,y,t,neon)
+  }
+  triggerTips(hand)
+}
+
 export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),view) {
   const swap=view?.reload
   const reload=load>=0 && load<swap?.duration
@@ -241,11 +307,11 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     // Aim the bore through the same screen ray as the reticle. Increasing
     // eye relief on wide shots leaves the floor and the hands in view.
     const dx=aim[0]-135,dy=215-aim[1]
-    yaw=Math.atan2(dx-52+10*weight,225)-swing*.2
-    pitch=Math.atan2(dy+30-weight*9,Math.hypot(225,dx-52))+kick*.07+swing*(up?.36:.13)
-    Z=212+weight*28+view.tilt*14-kick*9+lock*6
-    X=(61+dx*.22+shift*4*sin(t*2.6)+5*swing+4*prep-10*tilt)*Z/225
-    Y=((view.hide?130:84)-weight*8+shift*3*cos(t*2.6)+kick*6-9*prep-(up?23:18)*swing-12*tilt)*Z/225
+    yaw=Math.atan2(dx-43+6*weight,225)-swing*.2
+    pitch=Math.atan2(dy+39-weight*9,Math.hypot(225,dx-43))+kick*.07+swing*(up?.36:.13)
+    Z=226+weight*28+view.tilt*14-kick*9+lock*6
+    X=(45+dx*.22+shift*4*sin(t*2.6)+5*swing+4*prep-10*tilt)*Z/225
+    Y=((view.hide?144:99)-weight*8+shift*3*cos(t*2.6)+kick*6-9*prep-(up?23:18)*swing-12*tilt)*Z/225
   }
   function project(x,y,z) {
     const d=z*cos(pitch)+y*sin(pitch)
@@ -272,6 +338,7 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
   beginModel()
   const arcs=[]
   for(const [i,g] of rigs[skin][type].entries()){
+    if(view && g.name==='display')continue
     const u=progress<.39?smooth(progress/.39):1-smooth((progress-.39-(i%4)*.047)/.39)
     let [dx,dy,dz]=g.offset.map(a=>a*u*1.32)
     let angle=roll+(g.angle||0)
@@ -326,8 +393,8 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
   }
   if(view) {
     const seat=project(-(10+14*weight)*si,(10+14*weight)*co,-24)
-    const angle=.61-.21*swing-.13*tilt+.001*(200-aim[1])
-    triggerHand(p,seat,angle,view.press,neon)
+    const angle=.61-.2*swing-.13*tilt-.11*weight+.001*(200-aim[1])
+    fireControl(p,seat,angle,pose,k,prep,view.press||0,neon,t)
     const front=project(-5-11*weight,5+9*weight,62)
     const mag=project(-(34+lift)*si-pocket,(34+lift)*co,18)
     supportHand(p,front,mag,pose,grip,view.hide)

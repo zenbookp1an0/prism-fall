@@ -42,11 +42,11 @@ export function settings(s) {
 }
 
 const rules=`<div class="rules">
-  <div style="--c:#ffc343"><i>Ⅱ</i><b>左</b>HOLD　合圈按住，再合圈松开</div>
+  <div style="--c:#ffc343"><i>Ⅱ</i><b>左</b>HOLD　红圈按住，再变红松开</div>
   <div style="--c:#55edff"><i>＋</i><b>中</b>FIRE　红框点射，三箭头连点</div>
-  <div style="--c:#ff6cc7"><i>▥</i><b>右</b>RELOAD　上划砸敌，下划炸楼底</div></div>`
+  <div style="--c:#ff6cc7"><i>▥</i><b>右</b>RELOAD　上划炸楼顶，下划炸楼底</div></div>`
 export function guide() {
-  return panel(title('三键作战')+`<p>细黄框预告下一拍，粗框提示当前拍。<br>黄色准备，橙色靠近，变红时出手。</p>`+rules+
+  return panel(title('三键作战')+`<p>细黄框预告下一拍，粗框提示当前拍。<br>黄、橙、红跳三档，变红时出手。</p>`+rules+
     `<p>箭头尖碰到白线时，在右键顺着箭头划。<br>终奏时等白线合拢，横扫底部四块玻璃。</p>`+primary('play','进入演奏'))
 }
 export function paused(auto,s,hide) {
@@ -62,7 +62,7 @@ export function results(g) {
   const stat=(value,name,style='')=>`<div><b class="${style}">${value}</b>${name}</div>`
   return panel(`<h2>${g.auto?'演示结束':g.cleared===24?'拆楼成功':'挑战结束'}</h2>
     <div class="grade">${rank(g.accuracy)}</div>
-    <div class="stats">${stat(g.cleared+' / 24','已拆楼层')}${stat(g.accuracy.toFixed(1)+'%','准确率')}
+    <div class="stats">${stat(g.cleared+' / 24','爆破点')}${stat(g.accuracy.toFixed(1)+'%','准确率')}
     ${stat(g.best,'最大连击')}${stat(g.auto?'—':'+'+g.coins,g.auto?'演示不发币':'碎片币','earned')}</div>
     <p>完美 ${PERFECT}　良好 ${GREAT}　失误 ${MISS}　补射 ${g.counts['AUTO SAVE!']}</p>`+
     primary('start',g.auto?'亲自挑战':'再来一次')+row(option('shop','武装库','shop'),option('home','返回主页','back')))

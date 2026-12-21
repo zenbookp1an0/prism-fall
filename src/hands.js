@@ -5,7 +5,7 @@ const shadow='#883d49',skin='#dd7956',warm='#ffac70',sun='#ffdda0'
 
 // Project the palm and magazine in the gun's space. The wrist, thumb and
 // curled fingertips are drawn on the near side of the grip, like sprite cels.
-function brush(p,x,y,turn,side) {
+export function brush(p,x,y,turn,side=1) {
   const a=Math.cos(turn),b=Math.sin(turn)*side
   const point=(u,v)=>[x+u*side*a-v*b,y+u*side*b+v*a]
   function fill(c,...xy) {
@@ -99,56 +99,49 @@ function hand(p,x,y,turn,open,accent) {
   l(edge,10,0,14+2*a,2)
 }
 
-// The receiver pin anchors the grip. The wrist and palm sit on its far
-// side. Only the pads curling around the front strap reach the near face.
-export function triggerHand(p,[x,y],angle,press,accent) {
-  const {point,fill:f,seam:l}=brush(p,x,y,angle,1)
-  arm(p,point(33,33),-1)
-  f(ink,0,8,16,2,26,7,37,21,41,30,36,41,21,44,2,40,-8,23)
-  f(seal,1,10,17,5,24,8,35,22,39,30,34,39,17,41,4,36)
-  f(leather,12,9,23,9,31,17,36,26,32,33,21,34,14,27)
-  f('#29263f',19,16,29,16,35,24,26,20,33,30,27,33)
+// Fingers fold behind the grip before curling around its front edge. The
+// middle, ring and little fingers release and return at staggered times.
+export function triggerPalm(p,{point,fill:f,seam:l,open,weight}) {
+  arm(p,point(31+3*weight,32),-1)
+  f(ink,0,8,13,1,23,4,34,14,41,27,38,37,27,43,8,42,-6,31,-8,20)
+  f(seal,1,10,14,4,22,6,32,15,38,27,36,35,26,41,9,40,-4,31,-6,20)
+  f(leather,6,14,19,7,31,16,36,26,30,32,19,36,4,28)
+  f('#24243c',19,16,29,16,35,24,26,20,33,30,27,33)
   l(edge,25,14,33,23)
   l('#615874',30,36,36,31)
+  for(let i=2;i>=0;i--){
+    const spread=smooth(open*1.32-i*.16)
+    const x=-9+i*3-4*weight-spread*(12-i*2)
+    const y=21+i*7+spread*(4*i-6)
+    const b=16+i*2,v=20+i*6
+    f(ink,x-1,y-2,x+6,y-5,b,v-5,b+5,v+1,b+2,v+6,x+3,y+5,x-2,y+2)
+    f(shadow,x,y-1,x+7,y-4,b,v-3,b+2,v+3,x+3,y+4,x,y+2)
+    f(skin,x,y,x+7,y-3,3,v-2,3,v+1,x+4,y+2)
+    f(warm,x,y,x+6,y-3,x+10,y-2,x+5,y,x+1,y+1)
+    f(ink,1,v-4,b,v-4,b+3,v+3,3,v+4)
+    f(leather,3,v-3,b,v-3,b+1,v+1,4,v+2)
+    l(edge,4,v-3,9,v-3)
+    if(spread>.38)l(shadow,x+7,y-2,x+6,y+2)
+  }
+}
 
-  // The index bends inside the guard, behind the grip and its front lip.
-  f(ink,-30,-5,3,-6,3,16,-4,21,-25,21,-31,15)
-  f('#17172e',-27,0,-3,0,-3,17,-24,17,-27,14)
-  const tip=-20+9*press,bend=7-4*press
-  f('#b3562a',-18,-3,-11,-3,tip+7,7,tip+6,13,tip+2,17,tip-1,16,tip+2,12,tip+2,7)
-  f('#ffc544',-17,-2,-13,-2,tip+5,6,tip+5,12,tip+1,16,tip,15,tip+3,11,tip+3,7)
-  l('#fff8b9',-15,0,tip+4,6)
-  l('#ffde72',tip+4,13,tip+2,15)
-  l('#8395b4',-17,-2,-15,-3)
-  f(ink,tip,6,tip+3,7,-4,bend-3,8,5,12,14,-5,bend+4,tip,15,tip-5,13,tip-5,9)
-  f(shadow,tip,7,-5,bend-2,6,6,7,12,-5,bend+3,tip,14,tip-4,12,tip-4,9)
-  f(warm,tip-3,9,tip,7,-5,bend-2,1,7,-5,bend+2,tip+1,12,tip-3,12)
-  l(sun,tip-2,9,tip+1,8)
-  l(shadow,tip-3,12,tip,13)
-  f('#516184',-31,-3,-28,-3,-27,13,-23,17,-5,17,-5,20,-25,20,-30,15)
-  l('#b7cbea',-30,2,-29,13)
-  l('#a7b8d2',-28,14,-24,18)
-  l('#8799b7',-24,18,-9,18)
-  l(accent,-27,-4,-16,-4)
+export function triggerIndex({fill:f,seam:l,press,safe,open}) {
+  // Straight along the receiver during a reload, clear of the trigger bow.
+  const tip=mix(-20+8*press,-26,safe)+5*open,y=mix(10,-8,safe)+12*open
+  const bend=mix(7-3*press,-4,safe)+7*open
+  f(ink,tip-5,y-2,tip,y-5,-4,bend-4,12,3,12,13,-4,bend+4,tip+1,y+5,tip-5,y+2)
+  f(shadow,tip-4,y-1,tip,y-4,-5,bend-3,10,4,10,11,-5,bend+3,tip+1,y+4,tip-4,y+2)
+  f(warm,tip-3,y-1,tip,y-3,-5,bend-2,3,6,-5,bend+1,tip+1,y+2,tip-3,y+1)
+  l(sun,tip-2,y-1,tip+2,y-2)
+  l(shadow,tip+6,y-2,tip+7,y+1)
+}
 
-  // Bevels, inset rubber and the flared heel remain visible between fingers.
-  f(ink,-8,-5,14,-6,19,3,16,11,18,19,28,40,31,43,30,48,5,49,3,44,4,41,-6,17)
-  f('#506283',-6,-3,13,-4,15,4,13,11,16,20,26,41,6,43,-4,16)
-  f('#293753',-2,1,12,0,12,13,23,41,10,42,0,17)
-  f('#0e172d',1,11,10,9,11,17,21,39,10,40,3,23)
-  for(let i=0;i<5;i++)l('#415274',4+i*2,20+i*4,10+i*2,18+i*4)
-  l('#92a9c5',15,20,24,39)
-  l('#1b2642',-4,1,-3,15)
-  l('#b3ccdd',-5,1,-4,8)
-  f('#405479',5,44,28,42,28,46,6,47)
-  l(accent,8,44,21,43)
-  l('#889bb2',14,38,16,37)
-
-  // Shorten each fingertip towards the little finger and tuck the thumb
-  // under the receiver. The palm never crosses the textured grip panel.
+export function triggerTips({fill:f,seam:l,open,safe,press,weight}) {
   for(let i=0;i<3;i++){
-    const u=-9+i*3,v=21+i*7,w=13-i*2+press
-    l('#080d1f',u+4,v+5,u+w+2,v+3)
+    const curl=1-smooth(open*2.2-i*.12)
+    if(curl<.25)continue
+    const u=-9+i*3-4*weight-(1-curl)*3,v=21+i*7
+    const w=(13-i*2+press+2*weight)*curl
     f(ink,u,v+1,u+4,v-2,u+w,v-2,u+w+2,v+2,u+w,v+5,u+3,v+6,u,v+4)
     f(shadow,u+1,v+1,u+5,v-1,u+w-1,v-1,u+w+1,v+2,u+w-1,v+4,u+3,v+4)
     f(skin,u+3,v,u+w-1,v-1,u+w,v+2,u+5,v+3,u+3,v+2)
@@ -156,12 +149,17 @@ export function triggerHand(p,[x,y],angle,press,accent) {
     l(shadow,u+4,v+2,u+5,v+3)
     l(sun,u+w-3,v+1,u+w-2,v+1)
   }
-  f(ink,-1,2,2,-2,11,-2,20,2,27,11,22,19,16,15,13,9,3,7)
-  f(shadow,1,2,4,-1,11,-1,18,3,15,8,4,6)
-  f(warm,2,2,4,0,10,0,15,3,14,5,5,4)
-  l(sun,4,1,8,1)
-  f(leather,17,3,24,9,24,14,20,15,14,8)
-  l(edge,17,4,15,7)
+  // The thumb opposes the other fingers and lifts from the safety first.
+  const x=-1-4*open+3*safe,y=2-12*open-2*safe
+  const bx=14-6*open,by=2-8*open
+  f(ink,x,y,x+3,y-4,x+9,y-4,bx+5,by-3,23,3,29,10,23,18,16,15,bx-1,by+6,x+4,y+5)
+  f(shadow,x+2,y,x+5,y-3,x+9,y-3,bx+4,by-2,21,4,17,9,bx,by+5,x+5,y+4)
+  f(warm,x+3,y,x+6,y-2,x+9,y-2,bx+3,by,16,5,bx,by+2,x+6,y+2)
+  l(sun,x+5,y-1,x+9,y-1)
+  l(shadow,bx-3,by,bx-4,by+3)
+  f(ink,14,3,21,2,28,9,27,14,20,19,14,12)
+  f(leather,16,4,20,3,26,9,25,13,21,16,16,11)
+  l(edge,17,4,21,5)
 }
 
 export function supportHand(p,front,mag,{progress,to,weight},grip,hide) {
