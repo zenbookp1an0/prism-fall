@@ -254,6 +254,9 @@ export class Scene {
       if(g.charges)letters(p,'SAVE X'+g.charges,31,47,'#ffed9f')
     }
     if(!g.next && t*speed>51.75) {
+      // Leave the falling foundation and the waterline visible.
+      ctx.save()
+      ctx.translate(0,-64)
       p.poly([49,148,58,140,221,140,221,186,212,194,49,194],'#070b2ee3')
       line(58,140,221,140,'#61faff')
       line(49,194,212,194,'#f17aff')
@@ -261,6 +264,7 @@ export class Scene {
       letters(p,msg,135,151,'#4747b5',3,3,.6)
       letters(p,msg,135,149,'#e3ffff',3,3,.6)
       letters(p,g.cleared+'/24 NODES',135,179,'#87ffff',1,2)
+      ctx.restore()
     }
     targets(p,g,t,building,hide)
     if(cue)reloadCue(p,cue,hide,reduced)

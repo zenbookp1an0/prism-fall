@@ -77,6 +77,34 @@ export function drawPart(group,project,roll) {
     }
   }
 }
+// Sweep a bevelled section along a joint chain. Screen-space depth is shared
+// with the receiver, so a finger can pass both behind and in front of it.
+const bevel=[[-.56,-1],[.56,-1],[1,-.56],[1,.56],[.56,1],[-.56,1],[-1,.56],[-1,-.56]]
+export function sweep(project,path,axis,mat) {
+  const [a,b,c]=axis
+  let prev
+  for(let k=0;k<path.length;k++){
+    const [x,y,z,w,h,paint=mat]=path[k]
+    const p=path[Math.max(0,k-1)],q=path[Math.min(k+1,path.length-1)]
+    const dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2]
+    const i=dy*c-dz*b,j=dz*a-dx*c,l=dx*b-dy*a
+    const m=1/(Math.hypot(i,j,l)||1)
+    const section=bevel.map(([u,v])=>project(x+w*u*a+h*v*i*m,y+w*u*b+h*v*j*m,z+w*u*c+h*v*l*m))
+    if(prev)for(let n=0;n<8;n++){
+      const next=(n+1)%8
+      const u=(bevel[n][0]+bevel[next][0])*.5,v=(bevel[n][1]+bevel[next][1])*.5
+      const light=u*(4*a+5*b+3*c)+v*m*(4*i+5*j+3*l)
+      const rgb=paint[clamp(Math.round(7-light),0,15)]
+      triangle(prev[n],section[next],prev[next],rgb)
+      triangle(prev[n],section[n],section[next],rgb)
+    }
+    if(!k||k===path.length-1)for(let n=1;n<7;n++){
+      triangle(section[0],section[k?n+1:n],section[k?n:n+1],paint[9])
+    }
+    prev=section
+  }
+}
+
 export function composite(p) {
   // Ink the silhouette and the larger depth steps between overlapping components.
   for(let i=w;i<color.length-w;i++){

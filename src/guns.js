@@ -1,7 +1,7 @@
 import {clamp,mix,smooth} from './pixel.js'
-import {material,part,beginModel,drawPart,composite} from './mesh.js'
+import {material,part,beginModel,drawPart,composite,sweep} from './mesh.js'
 import {notes} from './game.js'
-import {brush,triggerPalm,triggerIndex,triggerTips,supportHand} from './hands.js'
+import {triggerHand,supportHand} from './hands.js'
 
 export const guns=[
   {name:'极光棱镜',price:0,colors:['#cbffff','#18efff','#2687ff','#705afa','#29357c']},
@@ -19,14 +19,15 @@ function rifle(parts,s) {
   const {plate,trim,light,arc}=s
   const body=parts('frame',[0,0,0])
   body.box(0,1,-48,21,24,88,ink,4)
-  body.box(0,4,-62,22,27,18,carbon,4)
-  body.box(0,2,-86,16,16,25,ink,3)
-  body.box(0,4,-92,21,25,21,carbon,4)
-  body.box(0,4,-94,22,27,5,slate,4)
-  body.box(0,4,-98,22,27,5,ink,4)
-  body.box(-10,1,-90,2,3,17,trim)
-  body.box(0,2,-49,23,26,4,light,4)
-  body.box(0,1,-45,24,26,11,slate,4)
+  const stock=parts('stock',[5,-51,20])
+  stock.box(0,4,-62,22,27,18,carbon,4)
+  stock.box(0,2,-86,16,16,25,ink,3)
+  stock.box(0,4,-92,21,25,21,carbon,4)
+  stock.box(0,4,-94,22,27,5,slate,4)
+  stock.box(0,4,-98,22,27,5,ink,4)
+  stock.box(-10,1,-90,2,3,17,trim)
+  stock.box(0,2,-49,23,26,4,light,4)
+  stock.box(0,1,-45,24,26,11,slate,4)
   body.box(0,0,-32,24,24,32,carbon,4)
   body.box(0,3,-40,18,20,9,trim,4)
   body.box(0,11,4,18,10,28,slate,2)
@@ -108,27 +109,23 @@ function rifle(parts,s) {
   }
   mag.box(-7,42,13,2,3,20,brass)
   mag.box(0,48,13,17,2,21,slate)
-  const handle=parts('display',[0,0,0])
-  handle.box(0,17,-24,13,22,16,ink,2)
-  handle.box(0,31,-27,14,19,16,carbon,2)
-  handle.box(0,21,-12,6,2,20,ink)
-  handle.box(0,15,-7,3,6,3,steel)
+  body.box(0,12,-48,20,6,48,ink,2)
+  body.box(0,14,-43,18,3,13,slate,1)
 }
 
 function cannon(parts,s) {
   const {plate,trim,light,arc}=s
   const body=parts('frame',[0,0,0])
   body.tube(0,0,-18,15,45,ink)
-  body.box(0,26,-27,24,23,34,ink,5)
-  body.box(0,34,-42,22,13,41,slate,3)
-  body.box(0,39,-52,20,11,39,trim,3)
-  body.box(0,40,-67,22,13,22,carbon,3)
-  body.box(0,40,-57,23,14,3,light,3)
-  for(let i=0;i<4;i++)body.box(-11,33,-38+i*6,2,8,3,ink)
+  body.box(0,17,-37,23,15,58,ink,4)
+  body.box(0,22,-36,24,6,52,slate,2)
+  body.box(0,24,-36,21,4,38,brass,1)
   body.tube(0,0,10,18,16,slate)
   body.tube(0,0,21,15,57,arc)
   body.tube(0,0,71,16,14,ink)
   body.tube(0,0,83,14,3,hot)
+  body.box(-7,22,31,23,14,31,carbon,4)
+  body.box(-9,26,33,24,5,27,brass,2)
   const core=parts('core',[-13,-7,-20])
   core.tube(0,0,-22,24,42,carbon,12)
   core.tube(0,0,-25,25,5,plate)
@@ -189,6 +186,7 @@ function assemble(build,skin){
   return chunks
 }
 
+const trims=guns.map(g=>material(g.colors[1],true))
 const rigs=guns.map((_,i)=>[assemble(rifle,i),assemble(cannon,i)])
 // Schedule the unlock between beats. The firing event never waits for the animation.
 const swaps=notes.flatMap((n,i)=>{
@@ -225,69 +223,38 @@ export function ring(p,x,y,r,color,ratio=1,start=0,end=2*PI) {
   }
 }
 
-// The grip, bow and trigger each have their own magnetic socket on the
-// receiver. Their projected faces stay pixel sharp as they separate.
-function fireControl(p,pin,angle,pose,load,prep,pull,neon,t) {
-  const {progress,weight=pose.type}=pose
-  const open=smooth(progress/.27)*(1-smooth((progress-.58)/.29))
-  const split=smooth((progress-.12)/.28)*(1-smooth((progress-.44)/.3))
-  const loose=smooth((progress-.09)/.28)*(1-smooth((progress-.46)/.32))
-  const unload=smooth(load/.09)*(1-smooth((load-.78)/.22))
-  const safe=Math.max(smooth(progress/.11)*(1-smooth((progress-.8)/.16)),unload,prep*.66)
-  const press=pull*(1-safe)
-  const [x,y]=pin
-  const hand={...brush(p,x+41*loose,y+4*loose,angle-.44*loose),open,safe,press,weight}
-  triggerPalm(p,hand)
-
-  const socket=(dx,dy,turn)=>{
-    const a=x+dx*split,b=y+dy*split
-    if(split>.2)electric(p,a,b,x,y,t+dx,neon)
-    return brush(p,a,b,angle+turn*split)
+// All three parts use receiver coordinates. Only the disassembly pulse
+// unlocks them from the rail. Positive local Z points toward the muzzle.
+function fireControl(local,weight,split,press,finish) {
+  const socket=(dx,dy,dz,angle)=>{
+    const c=cos(angle*split),s=sin(angle*split)
+    return (x,y,z)=>local(x+dx*split,c*y-s*z+dy*split,s*y+c*z+dz*split)
   }
-  const grip=socket(-29,16,-.42)
-  const bow=socket(-50,5,.22)
-  const trigger=socket(-21,-17,-.78)
-  const ink='#100f23'
-  const {fill:f,seam:l}=bow
-  f(ink,-30,-5,3,-6,3,-1,-26,0,-26,13,-20,17,-4,17,-4,21,-25,21,-31,15)
-  f('#516184',-30,-3,-28,-3,-27,13,-23,17,-5,17,-5,20,-25,20,-30,15)
-  l('#b7cbea',-30,2,-29,13)
-  l('#a7b8d2',-28,14,-24,18)
-  l('#8799b7',-24,18,-9,18)
-  l(neon,-27,-4,-16,-4)
-
-  const tip=-20+8*press
-  trigger.fill(ink,-19,-5,-10,-5,tip+8,8,tip+7,14,tip+2,18,tip-3,16,tip+1,11,tip+1,7)
-  trigger.fill('#e08a2e',-18,-3,-11,-3,tip+7,7,tip+6,13,tip+2,17,tip-1,16,tip+2,12,tip+2,7)
-  trigger.seam('#fff8b9',-15,0,tip+4,6)
-  trigger.seam('#ffde72',tip+4,13,tip+2,15)
-  trigger.seam('#8395b4',-17,-2,-15,-3)
-  triggerIndex(hand)
-
-  // The cannon has a wider, braced handle and amber compression bands.
-  const a=-8-4*weight,b=18+4*weight
-  grip.fill(ink,a,-5,b-4,-6,b+1,3,b-2,11,b,19,b+10,40,b+13,43,b+12,48,a+13,49,a+11,44,a+12,41,a+2,17)
-  grip.fill('#506283',a+2,-3,b-5,-4,b-3,4,b-5,11,b-2,20,b+8,41,a+14,43,a+4,16)
-  grip.fill('#293753',a+6,1,b-8,0,b-6,13,b+5,41,a+18,42,a+8,17)
-  grip.fill('#0e172d',a+9,11,b-8,9,b-7,17,b+3,39,a+18,40,a+11,23)
-  for(let i=0;i<5;i++)grip.seam('#415274',4+i*2,20+i*4,b-8+i*2,18+i*4)
-  grip.seam('#92a9c5',b-3,20,b+6,39)
-  grip.seam('#1b2642',a+4,1,a+5,15)
-  grip.seam('#b3ccdd',a+3,1,a+4,8)
-  grip.fill('#405479',a+13,44,b+10,42,b+10,46,a+14,47)
-  grip.seam(neon,a+16,44,b+3,43)
-  if(pose.type){
-    grip.fill('#84503b',b-10,14,b-5,13,b+5,37,b,39)
-    grip.seam(neon,b-9,15,b,36)
-    grip.seam('#ffd87f',a+18,46,b+8,45)
+  const grip=socket(-24,13,2,.46)
+  const bow=socket(-31,-2,29,-.67)
+  const key=socket(-12,-18,16,.88)
+  const w=weight,wide=7.5+1.8*w,rake=.36-.21*w
+  const x=[1,0,0]
+  const profile=rows=>sweep(grip,rows.map(([y,rx,rz,m])=>[0,y,-rake*y,rx,rz,m]),x,ink)
+  profile([[-5,9,11],[0,11+w,12,slate],[3,wide+2,11,finish],[8,wide,9,carbon],
+    [16,wide,9,ink],[29,wide+1,10,carbon],[37,wide+1,10,ink],
+    [38,wide+3,12,slate],[40,wide+3,12,finish],[43,wide+2,11,ink]])
+  for(const d of [-1,1]){
+    const rib=(y,z,r)=>[d*wide,y,z-y*rake,r,1]
+    sweep(grip,[rib(9,-5,1),rib(32,-6,1.4),rib(37,-5,1)],x,w>.5?brass:slate)
+    for(let i=0;i<4;i++){
+      const y=14+i*5
+      sweep(grip,[rib(y,-3,1),rib(y+2,6,1.2)],x,i===0?finish:slate)
+    }
   }
-  if(split>.14){
-    const [a,b]=grip.point(5,-3)
-    p.star(a,b,2,neon)
-    p.light(a,b,16*split,neon+'91')
-    electric(p,a,b,x,y,t,neon)
+  if(w>.02){
+    sweep(grip,[[0,2,-8,7,3],[0,6,-10-8*w,6,3],[0,32,-16-7*w,5,3,brass],[0,40,-14,6,3]],x,carbon)
   }
-  triggerTips(hand)
+  sweep(bow,[[0,-4,35,5,2],[0,12,35,3,1.7,slate],[0,17,30,3,1.8,steel],
+    [0,17,8,3,1.6,slate],[0,12,4,5,2]],x,ink)
+  const z=21-8*press
+  sweep(key,[[0,-4,18,3,3],[0,2,18,3,2],[0,8,z-2,3,2],[0,14,z,3,2,amber]],x,brass)
+  return grip
 }
 
 export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),view) {
@@ -300,18 +267,18 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
   const shift=view?.reduced?0:1
   const prep=shift*(reload?1-smooth(k/.35):view?.prep||0)
   const tilt=shift*sin(progress*PI)**2
-  const roll=view?.5+.16*prep+.34*swing+.06*kick-.52*tilt+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
+  const roll=view?.67+.12*prep+.24*swing+.08*kick-.69*tilt+shift*(.025*sin(t*2)+(aim[0]-135)*.0014):.19+.014*sin(t*2)
   let yaw=-.49, pitch=.09
   let X=38-type*11+sin(t*1.7)*1.5,Y=110-type*11+cos(t*2)*1.1,Z=132+type*13
   if(view){
     // Aim the bore through the same screen ray as the reticle. Increasing
     // eye relief on wide shots leaves the floor and the hands in view.
     const dx=aim[0]-135,dy=215-aim[1]
-    yaw=Math.atan2(dx-43+6*weight,225)-swing*.2
-    pitch=Math.atan2(dy+39-weight*9,Math.hypot(225,dx-43))+kick*.07+swing*(up?.36:.13)
+    yaw=Math.atan2(dx-54+6*weight,225)-swing*.24
+    pitch=Math.atan2(dy+31-weight*9,Math.hypot(225,dx-45))+kick*.07+swing*(up?.36:.13)
     Z=226+weight*28+view.tilt*14-kick*9+lock*6
-    X=(45+dx*.22+shift*4*sin(t*2.6)+5*swing+4*prep-10*tilt)*Z/225
-    Y=((view.hide?144:99)-weight*8+shift*3*cos(t*2.6)+kick*6-9*prep-(up?23:18)*swing-12*tilt)*Z/225
+    X=(46+dx*.22+shift*4*sin(t*2.6)+5*swing+4*prep-10*tilt)*Z/225
+    Y=((view.hide?140:83)-weight*8+shift*3*cos(t*2.6)+kick*6-9*prep-(up?23:18)*swing-12*tilt)*Z/225
   }
   function project(x,y,z) {
     const d=z*cos(pitch)+y*sin(pitch)
@@ -338,8 +305,8 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
   beginModel()
   const arcs=[]
   for(const [i,g] of rigs[skin][type].entries()){
-    if(view && g.name==='display')continue
-    const u=progress<.39?smooth(progress/.39):1-smooth((progress-.39-(i%4)*.047)/.39)
+    const u=g.name==='stock'?smooth(progress/.23)*(1-smooth((progress-.68)/.29)):
+      progress<.39?smooth(progress/.39):1-smooth((progress-.39-(i%4)*.047)/.39)
     let [dx,dy,dz]=g.offset.map(a=>a*u*1.32)
     let angle=roll+(g.angle||0)
     if(g.name==='arm'){
@@ -363,6 +330,20 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     const transform=([x,y,z])=>project(ca*(x+dx)-sa*(y+dy),sa*(x+dx)+ca*(y+dy),z+dz)
     drawPart(g,transform,angle)
     if(u>.12 && i>0 && (i<=3||g.name==='arm'||g.name==='mag'||g.name==='optic'))arcs.push(transform(g.solids[0].front[0]))
+  }
+  const local=(x,y,z)=>project(x*co-y*si,x*si+y*co,z)
+  const mount=(x,y,z)=>local(x,y+12+11*weight,z-37+10*weight)
+  const split=smooth((progress-.1)/.29)*(1-smooth((progress-.45)/.29))
+  const safe=Math.max(smooth(progress/.11)*(1-smooth((progress-.78)/.16)),
+    smooth(k/.09)*(1-smooth((k-.78)/.22)),prep*.75)
+  const press=(view?.press||0)*(1-safe)
+  const handle=fireControl(mount,weight,split,press,type?amber:trims[skin])
+  if(view) {
+    const open=smooth((progress-.03)/.23)*(1-smooth((progress-.56)/.29))
+    triggerHand(p,mount,weight,open,press,safe)
+    const mag=(x,y,z)=>project(x*co-(y+lift)*si-pocket,x*si+(y+lift)*co,z)
+    supportHand(p,local,mag,weight,grip,open)
+    if(split>.15)arcs.push(handle(0,0,0))
   }
   composite(p)
   for(const [x,y] of arcs){
@@ -390,14 +371,6 @@ export function weapon(p,skin,t,aim,kick=0,load=-1,charge=0,pose=weaponState(t),
     p.poly([x-8,y+4,x-4,y-9,x-13,y-k,x,y-10,x+3,y-k*2,x+6,y-6,x+16,y-k,x+7,y+6],'#fff7c9')
     p.star(x,y,k,'#fffedd')
     p.light(x,y,28,'#fff3b8cc')
-  }
-  if(view) {
-    const seat=project(-(10+14*weight)*si,(10+14*weight)*co,-24)
-    const angle=.61-.2*swing-.13*tilt-.11*weight+.001*(200-aim[1])
-    fireControl(p,seat,angle,pose,k,prep,view.press||0,neon,t)
-    const front=project(-5-11*weight,5+9*weight,62)
-    const mag=project(-(34+lift)*si-pocket,(34+lift)*co,18)
-    supportHand(p,front,mag,pose,grip,view.hide)
   }
   return {muzzle,port}
 }

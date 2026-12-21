@@ -1,174 +1,111 @@
 import {mix,smooth} from './pixel.js'
+import {material,sweep} from './mesh.js'
 
-const ink='#100f23',seal='#24223b',leather='#393753',edge='#666180'
-const shadow='#883d49',skin='#dd7956',warm='#ffac70',sun='#ffdda0'
+const black=material('#151a31'),cloth=material('#374466'),leather=material('#546688')
+const pad=material('#7d8cad'),edge=material('#c9d1df'),tab=material('#ffad4a',true)
+const hide=material('#ac6844'),tan=material('#e79e57'),cocoa=material('#744333')
+const xAxis=[1,0,0],yAxis=[0,1,0],zAxis=[0,0,1]
 
-// Project the palm and magazine in the gun's space. The wrist, thumb and
-// curled fingertips are drawn on the near side of the grip, like sprite cels.
-export function brush(p,x,y,turn,side=1) {
-  const a=Math.cos(turn),b=Math.sin(turn)*side
-  const point=(u,v)=>[x+u*side*a-v*b,y+u*side*b+v*a]
-  function fill(c,...xy) {
-    for(let i=0;i<xy.length;i+=2){
-      const u=xy[i]*side,v=xy[i+1]
-      xy[i]=x+u*a-v*b
-      xy[i+1]=y+u*b+v*a
+// The cloth fans out towards the shoulders. Keep its top underneath the
+// projected wrist so the cuff and glove can turn with the weapon.
+function sleeve(p,[x,y,s],d) {
+  const angle=Math.atan2((d>0?296:-8)-x,466-y)
+  const a=Math.cos(angle),b=Math.sin(angle)
+  function panel(color,...verts) {
+    for(let i=0;i<verts.length;i+=2){
+      const u=verts[i]*d*s,v=verts[i+1]
+      verts[i]=x+u*a+v*b
+      verts[i+1]=y-u*b+v*a
     }
-    p.poly(xy,c)
+    p.poly(verts,color)
   }
-  const seam=(c,u,v,s,t)=>p.line(...point(u,v),...point(s,t),c)
-  return {point,fill,seam}
+  panel('#080e23',-13,-7,12,-8,16,2,16,12,23,18,22,30,27,37,32,81,48,270,-44,270,-24,59,-27,39,-22,27,-23,19,-16,12)
+  panel('#1b2847',-13,-3,12,-5,14,9,11,14,-12,14)
+  panel('#435578',-14,4,10,0,14,4,10,7,-14,10)
+  panel('#53688a',-16,14,-8,10,11,13,17,18,8,20,-6,17,-17,20)
+  panel('#263656',-20,20,-5,17,19,20,19,31,25,41,29,83,38,245,-40,245,-22,58,-25,42,-19,32)
+  panel('#405579',-20,21,-7,19,10,22,-3,25,-13,34,-21,36,-14,27)
+  panel('#101932',15,21,19,31,9,28,18,36,24,40,35,152,-3,160,12,64,4,42,-9,39,6,36,-5,31)
+  panel('#162343',-24,40,-8,35,7,38,-12,43,-19,58)
+  panel('#6681a0',-22,37,-13,34,-18,37,-23,46)
+  panel('#45587b',-21,64,-20,52,-4,40,-12,55)
+  panel('#839bb2',-18,18,-9,13,-5,14,-13,17)
 }
 
-// The loose flight jacket gathers at the cuff, leaving a tapered bare wrist.
-function arm(p,[x,y],side) {
-  const end=side===1?46:269
-  const {fill:f,seam:l}=brush(p,x,y,Math.atan2((x-end)*side,488-y),side)
-  f(ink,-11,-7,10,-6,10,5,14,15,18,20,15,26,20,36,15,47,-21,42,-17,16,-11,10)
-  f(shadow,-9,-4,8,-3,9,7,14,21,-16,24,-12,12,-9,7)
-  f(skin,-9,-4,6,-4,5,6,11,20,-15,19,-10,12)
-  f(warm,-9,1,-3,3,-8,12,-8,17,-14,18,-10,10)
-  f(shadow,-9,3,9,0,10,7,6,5,1,6)
-  l(sun,-9,5,-12,15)
-  f(ink,-17,11,6,14,14,11,18,17,17,23,24,31,21,38,27,54,26,73,41,210,-51,210,-37,82,-34,61,-26,48,-27,39,-21,29,-22,22)
-  f('#26233d',-17,14,8,17,14,14,16,22,9,26,-17,23,-20,20)
-  f('#56516d',-16,14,6,17,12,15,1,20,-15,17,-20,20)
-  l('#9b91a2',-15,13,5,16)
-  f('#16203d',-19,25,1,29,15,23,21,31,16,37,24,52,24,74,38,209,-46,209,-34,81,-31,62,-23,48,-24,39)
-  f('#374362',-19,26,1,31,16,26,7,34,-11,35,4,39,-17,42,-23,49,-23,38)
-  f('#515d7b',-17,26,-4,29,-10,32,-17,31,-22,39)
-  f('#293753',-22,52,-4,43,11,39,1,49,-17,55,-26,69,-16,67,-32,84,-32,65)
-  f('#48506f',-21,53,-12,49,-25,61,-30,68)
-  f('#0b142c',14,39,21,51,17,70,5,51,-8,53)
-  l('#95b6cc',-18,26,-22,32)
-  l('#53758a',-24,53,-31,64)
+// Grip origin is the mounting rail. The heel sits behind the backstrap,
+// three fingers curl over the front, and the thumb lies on the near face.
+export function triggerHand(p,mount,weight,open,press,safe) {
+  const w=weight,shift=31*open
+  const hand=(x,y,z)=>mount(x+shift-open*(.1*z+.25*(y-20)),y+open*(.15*x-9),z-open*(.5*x+13))
+  const heel=-22-4*w
+  sleeve(p,hand(19,25,heel),1)
+  sweep(hand,[[24,27,heel-5,12,12],[20,26,heel-3,13,13,leather],[18,25,heel-1,14,13,black],
+    [17,24,heel,14,13,edge],[16,23,heel+3,12,12]],yAxis,cloth)
+  sweep(hand,[[21,25,heel,10,10],[11,22,heel+5,16,12],[12+w,20,-7,16,8,leather],
+    [12+w,18,1,13,6,cloth]],yAxis,cloth)
+  sweep(hand,[[15,31,heel-6,2,3],[14,25,heel-5,3,3],[14,21,heel-4,3,3,tab]],zAxis,black)
+  sweep(hand,[[6,12,heel+1,3,1.3],[8,17,heel-2,4,1.6],[12,24,heel-4,3,2,leather]],xAxis,black)
+  sweep(hand,[[2,16,heel-2,1.4,1.5],[9,20,heel-4,1.4,1.5]],yAxis,tab)
+  for(let i=0;i<3;i++){
+    const a=smooth(open*1.34-i*.15)
+    const y=20+i*7-press*.75,front=5-i*(2-1.3*w)
+    const r=3.75-i*.26
+    sweep(hand,[[13+w,y,-4,r+1,5],[10+w,y,front+1,r,4.6,leather],
+      [3-i*a,y+i*a,front+5-10*a,r,4.3,leather],
+      [-6-2*w-4*a,y+(2*i-3)*a,front+4-14*a,r,4.2,black],
+      [-10-2*w-(10-3*i)*a,y+(2*i-3)*a,front-1-12*a,r-.2,4.4,hide],
+      [-11-2*w-(16-3*i)*a,y+1+(3*i-4)*a,front-5-10*a,r-.55,4.1,tan],
+      [-10-2*w-(22-4*i)*a,y+1+(4*i-4)*a,front-7-11*a,r-1,3,leather]],yAxis,cloth)
+  }
+  const tip=21-8*press
+  const rest=safe*(1-open)
+  // The index straightens onto the receiver during a magazine change.
+  sweep(hand,[[13+w,8,-5,5,5],[14+w,7,6,4.7,5,leather],
+    [10+rest*4-11*open,7-9*rest,tip+3-32*open,4.4,4.5,cocoa],
+    [3+rest*8-15*open,7-11*rest,tip+5+6*rest-39*open,4.3,4,hide],
+    [-5+16*rest-16*open,8-12*rest,tip+3+12*rest-40*open,4,4.5,tan],
+    [-9+20*rest-17*open,9-13*rest,tip+1+16*rest-42*open,3,3.8,hide]],yAxis,cloth)
+  sweep(hand,[[14,15,heel+1,9,8],[5,10,heel+4,8,8,leather],[-4,7,heel+7,6.7,7,cloth],
+    [-10-2*w+14*open,6-5*open,-12,5.5,6,leather],[-11-2*w+14*open,5-11*open,-7+2*safe-9*open,5,5,black],
+    [-11-2*w+9*open,4-14*open,-2+3*safe-14*open,4.3,5,hide],[-10-2*w+3*open,4-17*open,1+4*safe-19*open,3.7,4,tan]],yAxis,cloth)
+  sweep(hand,[[-5,5,heel+5,2,3],[1,9,heel+3,2,3,edge],[9,12,heel,2,3,leather]],yAxis,pad)
 }
 
-function hand(p,x,y,turn,open,accent) {
-  const {fill:f,seam:l,point}=brush(p,x,y,turn,1)
-  arm(p,point(-1,11),1)
-  // The outer knuckles descend towards the little finger. Each tip folds
-  // over the grip independently, with the index extending first.
+// A single pose tracks the underside of the barrel, then rotates to the
+// magazine axis. The thumb stays on the opposite side of the finger pads.
+export function supportHand(p,local,mag,weight,grip,open) {
+  const radius=mix(11+3*weight,9,grip)
+  const away=4*grip*(1-grip)
+  const spread=Math.max(open,away*.56)
+  function hand(x,y,z) {
+    const u=x-40*open-17*away-z*.28*open,v=y+13*open+9*away+z*.37*open
+    const a=local(u-9*weight,v+16*weight,42+z+open*(y-7)*.45)
+    if(!grip)return a
+    const b=mag(u,33-z,17+v)
+    return [mix(a[0],b[0],grip),mix(a[1],b[1],grip),mix(a[2],b[2],grip)]
+  }
+  const bottom=radius+4
+  const left=-radius-6
+  sleeve(p,hand(left-5,bottom+13,-16),-1)
+  sweep(hand,[[left-6,bottom+15,-17,14,12],[left-5,bottom+11,-14,15,13,pad],
+    [left-4,bottom+6,-10,14,12,black],[left-3,bottom+5,-9,14,12,edge],
+    [left-2,bottom+2,-7,12,10,cloth]],xAxis,black)
+  sweep(hand,[[left-1,bottom+6,-10,10,10],[left,bottom-2,-5,11,14,leather],
+    [left+5,bottom,3,8,16,cloth],[0,bottom,3,6,14,leather]],yAxis,cloth)
   for(let i=0;i<4;i++){
-    const reach=.14+.86*smooth(open*1.36-(3-i)*.14)
-    const length=[10,15,17,15][i]
-    const base=-11+i*7
-    const h=[5,8,10,9][i]
-    const end=base+(i-1.35)*4*reach+3-reach*3
-    const top=-h-5-length*reach
-    const bend=base+2+(end-base)*.52
-    const mid=top+4+6*reach
-    f(ink,base-5,1,base-5,-h,bend-4,mid,end-4,top+3,end-2,top,end+2,top,end+4,top+3,bend+5,mid,base+4,1)
-    f(shadow,base-3,-h+2,bend-3,mid,end-3,top+3,end-2,top+1,end+2,top+1,end+3,top+3,bend+3,mid,base+3,-h+3)
-    f(skin,base-3,-h+2,bend-3,mid,end-3,top+3,end-1,top+1,end+2,top+2,end+1,top+6,bend+1,mid,base+1,-h+2)
-    f(warm,end-3,top+4,end-1,top+1,end+2,top+2,end+1,top+4,bend-1,mid+1,bend-3,mid)
-    l(sun,end-2,top+2,end,top+2)
-    if(reach>.18)l(shadow,bend-2,mid,bend+1,mid-1)
-    f(ink,base-5,1,base-4,-h-1,base+3,-h-2,base+4,2)
-    f(edge,base-3,-h,base+2,-h-1,base+2,-h+2,base-2,-h+3)
-    f(leather,base-3,-h+2,base+1,-h+1,base+3,0,base-3,2)
+    const s=smooth(spread*1.3-i*.1)
+    const z=13-i*7.6,r=4.15-i*.22
+    const bend=bottom-3-i*.35
+    sweep(hand,[[left+4,bottom-1,z,r,5],[left+10,bottom+2,z,r,5,leather],
+      [1,bottom+2,z+z*.15*s,r,4.6,black],
+      [radius-2-8*s,bend,z+z*.31*s,r,4.4,hide],
+      [radius+3-(8+i)*s,bend-10,z+z*.56*s,r-.1,4.3,cocoa],
+      [radius+3-5*s,bend-16+2*i-6*s,z+z*.74*s,r-.3,4,hide],
+      [radius+3-6*s,bend-19+2*i-9*s,z+z*.88*s,r-1,3,pad]],zAxis,cloth)
   }
-  f(ink,-16,-4,-9,-7,5,-9,14,-7,15,0,12,8,8,16,-11,16,-16,5)
-  f(seal,-14,-4,-7,-6,5,-8,12,-6,13,0,8,12,-9,14,-14,6)
-  f(leather,-14,-3,-7,-5,5,-7,10,-6,5,2,-1,7,-10,8,-14,4)
-  f(edge,-14,-3,-6,-5,6,-7,3,-4,-9,-1,-13,4)
-  for(let i=0;i<3;i++){
-    const u=-13+i*7,v=-4-i*2
-    f(ink,u-1,v+2,u,v-2,u+4,v-3,u+6,v+1)
-    l('#958892',u+1,v-1,u+4,v-2)
-  }
-  f(ink,-10,-1,4,-4,7,-2,2,3,-6,5,-10,3)
-  f('#56607b',-9,0,3,-3,5,-2,0,1,-6,3)
-  l(accent,-9,0,-2,-2)
-  l('#8aa2bc',-14,-3,-13,3)
-  l('#151832',-9,7,-4,9)
-  f(ink,-13,8,1,10,11,8,10,14,-4,17,-11,14)
-  f('#544662',-11,10,1,12,9,10,7,12,-5,15,-10,13)
-  l('#ca8254',-9,12,-5,13)
-
-  // Opposing thumb, set lower than the fingers, with its own saddle joint.
-  const a=open,tx=5+20*a,ty=-22+15*a,bx=14+6*a,by=-9+8*a
-  f(ink,3,6,8,0,bx-5,by+1,tx-4,ty+2,tx-2,ty-2,tx+2,ty-2,tx+5,ty+1,bx+4,by-1,bx+4,by+4,15+4*a,7,9,11)
-  f(shadow,9,4,bx-3,by,tx-3,ty+2,tx-1,ty-1,tx+2,ty-1,tx+4,ty+2,bx+3,by,bx+3,by+3,15+4*a,5,11,7)
-  f(skin,9,4,bx-3,by,tx-3,ty+2,tx,ty-1,tx+3,ty+1,bx+2,by,bx+1,by+3,14+4*a,3)
-  f(warm,bx-3,by,tx-3,ty+3,tx,ty,tx+2,ty+1,bx,by)
-  l(sun,tx-1,ty+1,tx+2,ty+2)
-  l(shadow,bx-2,by+2,bx+1,by+1)
-  f(ink,4,5,9,-2,16+3*a,1,16+3*a,5,10,10,6,10)
-  f(leather,6,5,10,0,15+2*a,2,14+2*a,5,9,9)
-  l(edge,10,0,14+2*a,2)
-}
-
-// Fingers fold behind the grip before curling around its front edge. The
-// middle, ring and little fingers release and return at staggered times.
-export function triggerPalm(p,{point,fill:f,seam:l,open,weight}) {
-  arm(p,point(31+3*weight,32),-1)
-  f(ink,0,8,13,1,23,4,34,14,41,27,38,37,27,43,8,42,-6,31,-8,20)
-  f(seal,1,10,14,4,22,6,32,15,38,27,36,35,26,41,9,40,-4,31,-6,20)
-  f(leather,6,14,19,7,31,16,36,26,30,32,19,36,4,28)
-  f('#24243c',19,16,29,16,35,24,26,20,33,30,27,33)
-  l(edge,25,14,33,23)
-  l('#615874',30,36,36,31)
-  for(let i=2;i>=0;i--){
-    const spread=smooth(open*1.32-i*.16)
-    const x=-9+i*3-4*weight-spread*(12-i*2)
-    const y=21+i*7+spread*(4*i-6)
-    const b=16+i*2,v=20+i*6
-    f(ink,x-1,y-2,x+6,y-5,b,v-5,b+5,v+1,b+2,v+6,x+3,y+5,x-2,y+2)
-    f(shadow,x,y-1,x+7,y-4,b,v-3,b+2,v+3,x+3,y+4,x,y+2)
-    f(skin,x,y,x+7,y-3,3,v-2,3,v+1,x+4,y+2)
-    f(warm,x,y,x+6,y-3,x+10,y-2,x+5,y,x+1,y+1)
-    f(ink,1,v-4,b,v-4,b+3,v+3,3,v+4)
-    f(leather,3,v-3,b,v-3,b+1,v+1,4,v+2)
-    l(edge,4,v-3,9,v-3)
-    if(spread>.38)l(shadow,x+7,y-2,x+6,y+2)
-  }
-}
-
-export function triggerIndex({fill:f,seam:l,press,safe,open}) {
-  // Straight along the receiver during a reload, clear of the trigger bow.
-  const tip=mix(-20+8*press,-26,safe)+5*open,y=mix(10,-8,safe)+12*open
-  const bend=mix(7-3*press,-4,safe)+7*open
-  f(ink,tip-5,y-2,tip,y-5,-4,bend-4,12,3,12,13,-4,bend+4,tip+1,y+5,tip-5,y+2)
-  f(shadow,tip-4,y-1,tip,y-4,-5,bend-3,10,4,10,11,-5,bend+3,tip+1,y+4,tip-4,y+2)
-  f(warm,tip-3,y-1,tip,y-3,-5,bend-2,3,6,-5,bend+1,tip+1,y+2,tip-3,y+1)
-  l(sun,tip-2,y-1,tip+2,y-2)
-  l(shadow,tip+6,y-2,tip+7,y+1)
-}
-
-export function triggerTips({fill:f,seam:l,open,safe,press,weight}) {
-  for(let i=0;i<3;i++){
-    const curl=1-smooth(open*2.2-i*.12)
-    if(curl<.25)continue
-    const u=-9+i*3-4*weight-(1-curl)*3,v=21+i*7
-    const w=(13-i*2+press+2*weight)*curl
-    f(ink,u,v+1,u+4,v-2,u+w,v-2,u+w+2,v+2,u+w,v+5,u+3,v+6,u,v+4)
-    f(shadow,u+1,v+1,u+5,v-1,u+w-1,v-1,u+w+1,v+2,u+w-1,v+4,u+3,v+4)
-    f(skin,u+3,v,u+w-1,v-1,u+w,v+2,u+5,v+3,u+3,v+2)
-    l(warm,u+4,v,u+w-3,v)
-    l(shadow,u+4,v+2,u+5,v+3)
-    l(sun,u+w-3,v+1,u+w-2,v+1)
-  }
-  // The thumb opposes the other fingers and lifts from the safety first.
-  const x=-1-4*open+3*safe,y=2-12*open-2*safe
-  const bx=14-6*open,by=2-8*open
-  f(ink,x,y,x+3,y-4,x+9,y-4,bx+5,by-3,23,3,29,10,23,18,16,15,bx-1,by+6,x+4,y+5)
-  f(shadow,x+2,y,x+5,y-3,x+9,y-3,bx+4,by-2,21,4,17,9,bx,by+5,x+5,y+4)
-  f(warm,x+3,y,x+6,y-2,x+9,y-2,bx+3,by,16,5,bx,by+2,x+6,y+2)
-  l(sun,x+5,y-1,x+9,y-1)
-  l(shadow,bx-3,by,bx-4,by+3)
-  f(ink,14,3,21,2,28,9,27,14,20,19,14,12)
-  f(leather,16,4,20,3,26,9,25,13,21,16,16,11)
-  l(edge,17,4,21,5)
-}
-
-export function supportHand(p,front,mag,{progress,to,weight},grip,hide) {
-  const release=smooth((progress-.03)/.29)*(1-smooth((progress-.5)/.3))
-  const open=Math.max(smooth(progress/.25)*(1-smooth((progress-.55)/.31)),2.8*grip*(1-grip))
-  const accent=weight>.5?'#ffc65c':'#78f0ff'
-  const bottom=hide?432:368
-  const x=mix(front[0]-7,mag[0]-10,grip)-37*release
-  const y=mix(front[1]+11,mag[1]+7,grip)+(to?9:-7)*release
-  const turn=mix(.43+.3*weight+.52*grip,to?.82:.33,release)
-  hand(p,x,Math.min(bottom,y),turn,open,accent)
+  sweep(hand,[[left+1,bottom-3,-10,8,8],[left,bottom-10,-4,7,6,cloth],[left-2,1,4,6,6,leather],
+    [left,-2,10,5,5,black],[left+1-5*spread,-6,17,5,5,hide],[left+3-8*spread,-7,22,4,4,tan]],xAxis,black)
+  sweep(hand,[[left-7,bottom+1,-14,5,3],[left-9,bottom-3,-8,7,3,pad],
+    [left-8,bottom-4,3,6,3,leather],[left-7,bottom-3,6,4,3,black]],yAxis,black)
+  sweep(hand,[[left-13,bottom-4,-10,1.9,1.5],[left-13,bottom-5,0,1.9,1.5,tab]],xAxis,tab)
 }
