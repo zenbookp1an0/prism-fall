@@ -73,13 +73,17 @@ export class Building {
     if(j===2 && (notes[i-1]?.type==='swipe'||notes[i+1]?.type==='swipe'))x=Math.min(x,174)
     let best=Infinity,lock=[x,y]
     const shift=tap?(nearHold?8:19):16
+    // Every other tap returns to the same side. Avoid reusing a tile
+    // already in the path of that shot, and favour walls backed by flooring.
+    const previous=this.locks[i-2]
+    const pending=previous && this.visible[(previous[1]-96)*270+previous[0]]
     for(const cell of this.cells)for(const k of cell.indices){
       if(this.visible[k]!==cell)continue
       const u=k%270,v=Math.floor(k/270)+96
-      const d=(u-x)**2+(v-y)**2
+      const d=(u-x)**2+(v-y)**2+(tap && cell.stage===1 && !this.baseTiles[k]?900:0)
       if(d>=best)continue
       // Stay in the beat's lane when aiming at a narrow surviving wall.
-      const cost=d+20*Math.max(0,Math.abs(u-x)-shift)**2+cell.stage*900
+      const cost=d+20*Math.max(0,Math.abs(u-x)-shift)**2+cell.stage*900+(cell===pending && cell.stage===2?12000:0)
       if(cost<best){
         best=cost
         lock=[tap?u:clamp(u,x-shift,x+shift),v]
@@ -110,6 +114,7 @@ export class Building {
     this.removed=0
     this.face=this.top.ctx.getImageData(0,96,270,272)
     this.pixels=new Uint32Array(this.face.data.buffer)
+    this.baseTiles=new Uint8Array(this.pixels.length)
     const shell=this.pixels.slice()
     const scratch=pen(surface(270,368))
     // Identically coloured surfaces in consecutive atlas rows are stored
@@ -135,6 +140,7 @@ export class Building {
       if(!colors[i])continue
       if(!shell[i])shell[i]=under[i]
       if(!shell[i])continue
+      if(stage===2)this.baseTiles[i]=1
       const x=i%270,y=Math.floor(i/270)+96
       // Stagger glass joints along the eaves. Floor tiles follow both
       // diagonals of the floor plan. Indoor objects have their own outlines.
@@ -248,10 +254,10 @@ export class Building {
         order.splice(order.indexOf(first),1)
         order.unshift(first)
       }
-      // Leave the already marked tile for the next beat instead of
-      // clearing it in the previous shot's splash damage.
-      const preview=this.locks[shot.index+1]
-      if(!last && preview && notes[shot.index+1]?.type==='tap'){
+      // Both the active beat and its yellow preview may already be marked.
+      if(!last)for(const j of [shot.index+1,shot.index+2]){
+        const preview=this.locks[j]
+        if(!preview || notes[j]?.type!=='tap')continue
         const tile=this.visible[(preview[1]-96)*270+preview[0]]
         if(tile?.stage===2 && tile!==order[0]){
           order.splice(order.indexOf(tile),1)
